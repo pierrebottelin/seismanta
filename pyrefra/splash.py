@@ -31,6 +31,12 @@ AUTHORS = [
       "ISTerre - Institut des Sciences de la Terre"],
      [("logo_ginp.png", 46), ("logo_isterre.png", 62)]),
 ]
+# A derived program (APP_NAME is not PyRefra): its author on the left, under
+# its name; the author of PyRefra on the right, next to the PyRefra logo
+DERIVED_AUTHOR = ("Pierre Bottelin", f"author of {APP_NAME}",
+                  AUTHORS[1][2], AUTHORS[1][3])
+PYREFRA_AUTHOR = ("Hermann Zeyen", "author of PyRefra", AUTHORS[0][2],
+                  AUTHORS[0][3])
 PYREFRA_CITATION = ("Zeyen, H. and Léger, E. (2024). PyRefra - Refraction "
                     "seismic data treatment and inversion. Computers & "
                     "Geosciences, 185, 105556. doi:10.1016/j.cageo.2024.105556")
@@ -168,11 +174,73 @@ def _version():
         return ""
 
 
+LEFT = QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter
+
+
+def _author(p, x, y, author, dpr, width=380):
+    """Name, role, affiliation lines and institution logos of an author,
+    from (x, y) downwards."""
+    name, role, affiliation, logos = author
+    p.setPen(QtGui.QColor(INK))
+    p.setFont(_font(14, True))
+    p.drawText(QtCore.QRectF(x, y, width, 26), LEFT, name)
+    p.setFont(_font(9))
+    p.setPen(QtGui.QColor(ACCENT))
+    p.drawText(QtCore.QRectF(x, y+24, width, 18), LEFT, role)
+    p.setFont(_font(10))
+    p.setPen(QtGui.QColor(MUTED))
+    for k, line in enumerate(affiliation):
+        p.drawText(QtCore.QRectF(x, y+44+19*k, width, 19), LEFT, line)
+    lx = x
+    for f, h in logos:
+        lg = _logo(f, h, dpr)
+        p.drawPixmap(QtCore.QPointF(lx, y+96+(62-h)/2), lg)
+        lx += lg.width()/dpr+22
+
+
+def _header_derived(p, dpr):
+    """
+    Top of the start screen of a program derived from PyRefra: its name,
+    icon and author on the left; on the right, in a light panel, the
+    PyRefra logo, 'based on PyRefra' and the author of PyRefra.
+    """
+    W = WIDTH
+    x_r = 492                                  # left edge of the panel
+# Right panel: the original program
+    p.fillRect(QtCore.QRectF(x_r, 18, W-x_r-20, 278),
+               QtGui.QColor("#f3f5f7"))
+    logo = _logo("pyrefra_logo.png", 56, dpr)
+    xl = x_r+16
+    if not logo.isNull():
+        p.drawPixmap(QtCore.QPointF(xl, 28), logo)
+        xl += logo.width()/dpr+14
+    p.setPen(QtGui.QColor(INK))
+    p.setFont(_font(10, True))
+    p.drawText(QtCore.QRectF(xl, 38, W-20-xl-8, 20), LEFT,
+               f"{APP_NAME} is based")
+    p.drawText(QtCore.QRectF(xl, 56, W-20-xl-8, 20), LEFT, "on PyRefra")
+    _author(p, x_r+16, 130, PYREFRA_AUTHOR, dpr, width=W-x_r-40)
+
+# Left: this program and its author
+    icon = icon_pixmap(int(round(64*dpr)))
+    icon.setDevicePixelRatio(dpr)
+    p.drawPixmap(QtCore.QPointF(32, 30), icon)
+    tx = 32+64+22
+    p.setPen(QtGui.QColor(INK))
+    p.setFont(_font(26, True))
+    p.drawText(QtCore.QRectF(tx, 26, x_r-tx-12, 40), LEFT, APP_NAME)
+    p.setFont(_font(10))
+    p.setPen(QtGui.QColor(MUTED))
+    for k, line in enumerate(["Refraction seismic data treatment,",
+                              "interpretation and tomography",
+                              f"version {_version()}"]):
+        p.drawText(QtCore.QRectF(tx, 62+17*k, x_r-tx-12, 17), LEFT, line)
+    _author(p, 32, 130, DERIVED_AUTHOR, dpr, width=x_r-44)
+
+
 def render_splash(dpr=1.0):
     """The start screen as a pixmap (WIDTH x HEIGHT logical pixels)."""
     W, H = WIDTH, HEIGHT
-    left = QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter
-    right = QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter
     pm = QtGui.QPixmap(int(W*dpr), int(H*dpr))
     pm.setDevicePixelRatio(dpr)
     pm.fill(QtGui.QColor("white"))
@@ -182,6 +250,19 @@ def render_splash(dpr=1.0):
     p.fillRect(QtCore.QRectF(0, 0, W, 6), QtGui.QColor(ACCENT))
     p.setPen(QtGui.QPen(QtGui.QColor(LINE), 1))
     p.drawRect(QtCore.QRectF(0.5, 0.5, W-1, H-1))
+    if APP_NAME != "PyRefra":
+        _header_derived(p, dpr)
+    else:
+        _header_pyrefra(p, dpr)
+    _references(p, dpr)
+    p.end()
+    return pm
+
+
+def _header_pyrefra(p, dpr):
+    """Top of the start screen of PyRefra itself: name, both authors."""
+    W = WIDTH
+    left = LEFT
 
 # Title block: application icon top left, PyRefra logo top right
     icon = icon_pixmap(int(round(64*dpr)))
@@ -190,14 +271,7 @@ def render_splash(dpr=1.0):
     app_logo = _logo("pyrefra_logo.png", 56, dpr)
     if not app_logo.isNull():
         xl = W-32-app_logo.width()/dpr
-        p.drawPixmap(QtCore.QPointF(xl, 30 if APP_NAME == "PyRefra" else 22),
-                     app_logo)
-        if APP_NAME != "PyRefra":
-# A derived program: the PyRefra logo is the credit to the original program
-            p.setFont(_font(8))
-            p.setPen(QtGui.QColor(MUTED))
-            p.drawText(QtCore.QRectF(xl-60, 80, app_logo.width()/dpr+92, 16),
-                       QtCore.Qt.AlignCenter, "based on PyRefra")
+        p.drawPixmap(QtCore.QPointF(xl, 30), app_logo)
     tx = 32+64+22
     p.setPen(QtGui.QColor(INK))
     p.setFont(_font(26, True))
@@ -210,25 +284,15 @@ def render_splash(dpr=1.0):
                f"version {_version()}")
 
 # Authors, affiliations and institution logos, in two columns
-    y = 122
-    for x, (name, role, affiliation, logos) in zip((32, 420), AUTHORS):
-        p.setPen(QtGui.QColor(INK))
-        p.setFont(_font(14, True))
-        p.drawText(QtCore.QRectF(x, y, 360, 26), left, name)
-        p.setFont(_font(9))
-        p.setPen(QtGui.QColor(ACCENT))
-        p.drawText(QtCore.QRectF(x, y+24, 360, 18), left, role)
-        p.setFont(_font(10))
-        p.setPen(QtGui.QColor(MUTED))
-        for k, line in enumerate(affiliation):
-            p.drawText(QtCore.QRectF(x, y+44+19*k, 380, 19), left, line)
-        lx = x
-        for f, h in logos:
-            lg = _logo(f, h, dpr)
-            p.drawPixmap(QtCore.QPointF(lx, y+96+(62-h)/2), lg)
-            lx += lg.width()/dpr+22
+    for x, author in zip((32, 420), AUTHORS):
+        _author(p, x, 122, author, dpr)
 
-# References to cite: PyRefra, and pyGIMLi for the tomography
+
+def _references(p, dpr):
+    """References to cite (PyRefra, pyGIMLi) and footer."""
+    W, H = WIDTH, HEIGHT
+    left = LEFT
+    right = QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter
     y = 302
     p.fillRect(QtCore.QRectF(20, y, W-40, 172), QtGui.QColor("#f3f5f7"))
     gim = _logo("logo_pygimli.png", 74, dpr)
@@ -257,8 +321,6 @@ def render_splash(dpr=1.0):
                "Logos: property of their owners.")
     p.setPen(QtGui.QColor(ACCENT))
     p.drawText(QtCore.QRectF(24, H-30, W-48, 18), right, "loading...")
-    p.end()
-    return pm
 
 
 def show_splash(app):
