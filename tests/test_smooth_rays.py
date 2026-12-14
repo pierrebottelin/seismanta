@@ -1,7 +1,7 @@
-"""Smoothing of ray paths for the display (pyrefra/utilities/smooth_rays.py)."""
+"""Smoothing of ray paths for the display (seismanta/utilities/smooth_rays.py)."""
 import numpy as np
 
-from pyrefra.utilities.smooth_rays import smooth_path
+from seismanta.utilities.smooth_rays import smooth_path
 
 
 def test_end_points_kept():

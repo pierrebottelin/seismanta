@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 One-off refactoring helper: cut named methods out of class Window in
-pyrefra/plotting/refraPlot.py and paste them, verbatim, into mixin classes in
+seismanta/plotting/refraPlot.py and paste them, verbatim, into mixin classes in
 other modules of the same package.
 
 Method text is copied unchanged, so behaviour is preserved; only the imports
@@ -18,7 +18,7 @@ import argparse
 import ast
 from pathlib import Path
 
-PKG = Path(__file__).resolve().parents[1] / "pyrefra" / "plotting"
+PKG = Path(__file__).resolve().parents[1] / "seismanta" / "plotting"
 SOURCE = PKG / "refraPlot.py"
 SOURCE_CLASS = "Window"
 

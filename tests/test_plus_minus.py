@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from pyrefra.utilities.intercept_times import Branch, ray_path
-from pyrefra.utilities.plus_minus import (crossover_distance, plus_minus,
+from seismanta.utilities.intercept_times import Branch, ray_path
+from seismanta.utilities.plus_minus import (crossover_distance, plus_minus,
                                           report)
 
 V1, V2, DIP, L, H_A = 500., 2000., np.radians(5.), 60., 4.

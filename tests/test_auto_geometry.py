@@ -1,5 +1,5 @@
 """
-Tests for pyrefra.data.auto_geometry (creation of receivers.geo and shots.geo
+Tests for seismanta.data.auto_geometry (creation of receivers.geo and shots.geo
 from data headers). Run with:  python -m pytest tests/test_auto_geometry.py
 """
 
@@ -9,8 +9,8 @@ from obspy import Stream, Trace
 from obspy.core import AttribDict
 from obspy.io.segy.segy import SEGYTraceHeader
 
-from pyrefra.data import auto_geometry as ag
-from pyrefra.data.auto_geometry import GeometryFromHeaders
+from seismanta.data import auto_geometry as ag
+from seismanta.data.auto_geometry import GeometryFromHeaders
 
 
 def write_segy(path, shot_ep, shot_x, rec_x, elev=0., coord_scalar=-100,
@@ -84,9 +84,9 @@ def test_pyrefra_reads_generated_files(segy_line):
     End to end: the generated files must be accepted by PyRefra's own
     Geometry, Data and Traces classes and give the right offsets
     """
-    from pyrefra.data.data import Data
-    from pyrefra.data.geometry import Geometry
-    from pyrefra.data.traces import Traces
+    from seismanta.data.data import Data
+    from seismanta.data.geometry import Geometry
+    from seismanta.data.traces import Traces
 
     _, names, rec_x = segy_line
     GeometryFromHeaders().read(names, [1, 2, 3], "segy").write()

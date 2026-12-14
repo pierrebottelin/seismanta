@@ -4,7 +4,7 @@ Last modification Nov 25 2024
 @author: Hermann Zeyen <hermann.zeyen@universite-paris-saclay.fr>
          Universite Paris-Saclay, France
 
-Wrapper for pyrefra program
+Wrapper for the SeisManta program
 """
 import sys
 import os
@@ -12,9 +12,7 @@ from pathlib import Path
 from PyQt5 import QtWidgets
 # sys.path.append("..")
 
-# The start screen imports PyQt5 only: it is shown before the slow import of
-# Pyrefra (obspy, matplotlib, pyGIMLi)
-from pyrefra.splash import show_splash, close_splash, set_windows_app_id
+from seismanta import Pyrefra
 
 if __name__ == "__main__":
     dir0 = os.getcwd()
@@ -61,13 +59,7 @@ if __name__ == "__main__":
         __package__ = "Pyrefra"
 
     try:
-# Own application id: the Windows task bar shows the PyRefra icon
-        set_windows_app_id()
         app = QtWidgets.QApplication(sys.argv)
-        splash = show_splash(app)
-        from pyrefra import Pyrefra
-# Close the start screen before the file dialog opens, so it never hides it
-        close_splash(splash)
         sys._excepthook = sys.excepthook
         sys.excepthook = my_exception_hook
         main = Pyrefra.Main(str(top), dir0)

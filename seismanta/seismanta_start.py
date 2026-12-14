@@ -4,26 +4,36 @@ Last modification Nov 25 2024
 @author: Hermann Zeyen <hermann.zeyen@universite-paris-saclay.fr>
          Universite Paris-Saclay, France
 
-Wrapper for pyrefra program
+Wrapper for the SeisManta program. Allows starting the program interactively from
+Spyder
 """
+
 import sys
 import os
 from pathlib import Path
 from PyQt5 import QtWidgets
 # sys.path.append("..")
 
-from pyrefra import Pyrefra
+from seismanta import Pyrefra
 
 if __name__ == "__main__":
-    dir0 = os.getcwd()
-    if isinstance(__package__, str):
-        test2 = len(__package__) == 0
-    else:
-        test2 = __package__ is None
+    # dir0 = r"E:/Seg2Dat/Fontaines-Salees/2021/2021-10-17_Profil5"
+    # dir0 = r"E:/Seg2Dat/Brigaud/Beaufremont"
+    # dir0 = r"E:/Seg2Dat/Feroes/Eidi_21_07_23"
+    # dir0 = r"E:/Seg2Dat/Erreurs/Chidozie"
+    # dir0 = r"E:/Seg2Dat/Campus_haut"
+    # dir0 = r"E:/Seg2Dat/Rouvres2"
+    # dir0 = r"E:\Seg2Dat\504_nov24_actif"
+    dir0 = r"E:\Seg2Dat\Bois_passif\seg2_save"
+
+    os.chdir(dir0)
 
     def my_exception_hook(exctype, value, tracebk):
         """
-        Test to capture CTLR-C, but does not work...
+        Not clear what it is good for.
+        The problem is that usually no error messages are passed from
+        QT.
+        I found this in the internet, but it seems it does not work either...
 
         Parameters
         ----------
@@ -43,6 +53,10 @@ if __name__ == "__main__":
         sys._excepthook(exctype, value, tracebk)
         sys.exit(1)
 
+    if isinstance(__package__, str):
+        test2 = len(__package__) == 0
+    else:
+        test2 = __package__ is None
     if __name__ == "__main__" and test2:
         file = Path(__file__).resolve()
         parent, top = file.parent, file.parents[0]

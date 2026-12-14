@@ -12,5 +12,5 @@ pkg_dir = Path(__file__).resolve().parent
 
 
 def execute_script():
-    script_pth = pkg_dir / "pyrefra_script.py"
+    script_pth = pkg_dir / "seismanta_script.py"
     run_path(str(script_pth), run_name="__main__")

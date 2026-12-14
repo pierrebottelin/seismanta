@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from PyQt5 import QtWidgets  # noqa: E402
-from pyrefra import splash  # noqa: E402
+from seismanta import splash  # noqa: E402
 
 
 def test_splash(out=None):

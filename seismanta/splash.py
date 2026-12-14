@@ -4,7 +4,7 @@ Start screen of PyRefra: authors, affiliations, logos and the references to
 cite. Imports PyQt5 only, so that it can be shown before the slow imports
 (obspy, matplotlib, pyGIMLi).
 
-Usage (see pyrefra_script.py):
+Usage (see seismanta_script.py):
     app = QtWidgets.QApplication(sys.argv)
     splash = show_splash(app)
     ... slow imports ...

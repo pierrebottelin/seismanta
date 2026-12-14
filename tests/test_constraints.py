@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from pyrefra.utilities import constraints as cs
+from seismanta.utilities import constraints as cs
 
 SENSORS = np.array([[0., 0.], [50., 2.], [100., 0.]])
 

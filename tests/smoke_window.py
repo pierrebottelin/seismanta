@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Offscreen smoke test for pyrefra.plotting.refraPlot.Window.
+Offscreen smoke test for seismanta.plotting.refraPlot.Window.
 
 Loads the data set in Example/ (copied to a temporary folder) and exercises the
 non-interactive plotting, zoom, gain and mute paths. Run with
@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from PyQt5 import QtWidgets  # noqa: E402
-from pyrefra import Pyrefra  # noqa: E402
+from seismanta import Pyrefra  # noqa: E402
 
 
 def _forbid_modal_boxes():
@@ -79,8 +79,8 @@ def _check_regression(window):
 
 def _check_state(window):
     from dataclasses import fields
-    from pyrefra.plotting import view_state as vs
-    from pyrefra.plotting.refraPlot import Ui_MainWindow, QMainWindow
+    from seismanta.plotting import view_state as vs
+    from seismanta.plotting.refraPlot import Ui_MainWindow, QMainWindow
 
     ui = Ui_MainWindow()
     ui.setupUi(QMainWindow())

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from pyrefra.utilities.intercept_times import (MAX_LAYERS, Branch,
+from seismanta.utilities.intercept_times import (MAX_LAYERS, Branch,
                                                anchor_time, build_section,
                                                combined_misfit, directions,
                                                misfit, ray_path, report)

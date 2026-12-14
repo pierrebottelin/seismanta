@@ -1,10 +1,8 @@
 """
-Last modification Nov 25 2024
-
 @author: Hermann Zeyen <hermann.zeyen@universite-paris-saclay.fr>
          Universite Paris-Saclay, France
 
-Wrapper for pyrefra program. Allows starting the program interactively from
+Wrapper for the SeisManta program. Allows starting the program interactively from
 Spyder
 """
 
@@ -14,17 +12,20 @@ from pathlib import Path
 from PyQt5 import QtWidgets
 # sys.path.append("..")
 
-from pyrefra import Pyrefra
+from seismanta import Pyrefra
 
 if __name__ == "__main__":
     # dir0 = r"E:/Seg2Dat/Fontaines-Salees/2021/2021-10-17_Profil5"
     # dir0 = r"E:/Seg2Dat/Brigaud/Beaufremont"
     # dir0 = r"E:/Seg2Dat/Feroes/Eidi_21_07_23"
-    # dir0 = r"E:/Seg2Dat/Erreurs/Chidozie"
+    # dir0 = r"E:\Seg2Dat\Erreurs\Giordano"
     # dir0 = r"E:/Seg2Dat/Campus_haut"
     # dir0 = r"E:/Seg2Dat/Rouvres2"
     # dir0 = r"E:\Seg2Dat\504_nov24_actif"
-    dir0 = r"E:\Seg2Dat\Bois_passif\seg2_save"
+    # dir0 = r"E:\Seg2Dat\Fontaines-Salees\2026\FS_passive\split2\win_whitening_10000_notch_freq_(50, 62)geo_min_0_geo_max_26\bloc01_correlation"
+    # dir0 = r"E:\Seg2Dat\Erreurs\Naresh"
+    dir0 = r"E:\Seg2Dat\Normandie2026\Bloc2"
+    # dir0 = r"E:\Seg2Dat\Normandie\line9"
 
     os.chdir(dir0)
 

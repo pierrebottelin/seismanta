@@ -42,7 +42,7 @@ classifiers = [
 ]
 
 [project.scripts]
-seismanta = "pyrefra.__main__:execute_script"
+seismanta = "seismanta.__main__:execute_script"
 
 [project.urls]
 "Original PyRefra" = "https://github.com/HZeyen/PyRefra"
@@ -51,12 +51,12 @@ seismanta = "pyrefra.__main__:execute_script"
 gui = ["PyQt5"]
 
 [tool.setuptools]
-packages = ["pyrefra", "pyrefra.data", "pyrefra.plotting", "pyrefra.utilities"]
+packages = ["seismanta", "seismanta.data", "seismanta.plotting", "seismanta.utilities"]
 include-package-data = false
 
 [tool.setuptools.package-data]
 "*" = ["*.ui", "*.py", "*.png", "ico"]
-"pyrefra" = ["resources/*.png", "resources/*.md"]
+"seismanta" = ["resources/*.png", "resources/*.md"]
 
 [tool.setuptools.dynamic]
-version = { attr = "pyrefra.version.__version__" }
+version = { attr = "seismanta.version.__version__" }

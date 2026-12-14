@@ -17,8 +17,8 @@ from .canvas_manager import fit_seismogram_margins
 #   "black":  thin black lines (0.5 pt), positive part filled black
 # Menu Display > "Black traces (Sardine style)" switches between both; its
 # state at start may be changed with the environment variable
-# PYREFRA_TRACE_STYLE
-TRACE_STYLE = os.environ.get("PYREFRA_TRACE_STYLE", "black").lower()
+# SEISMANTA_TRACE_STYLE
+TRACE_STYLE = os.environ.get("SEISMANTA_TRACE_STYLE", "black").lower()
 BLACK_WIDTH = 0.5
 
 

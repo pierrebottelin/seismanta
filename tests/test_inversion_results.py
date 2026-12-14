@@ -1,7 +1,7 @@
 """Helpers of the tomography results window (plotting/inversion_results.py)."""
 import numpy as np
 
-from pyrefra.plotting.inversion_results import (_edges, coverage_alpha,
+from seismanta.plotting.inversion_results import (_edges, coverage_alpha,
                                                 polygon_area)
 
 
