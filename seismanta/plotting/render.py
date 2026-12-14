@@ -251,6 +251,8 @@ class RenderMixin:
             gather = x_pos is getattr(self, "x", None)
             if gather:
                 gains = self.gatherGains(ntrace)
+# Pick bars as wide as the normalized signals (maximum amplitude)
+                self.pick_half_width = min(amp, 1.)*dx
 # Line of every trace of the gather (index on the screen), so manual picking
 # can draw the active trace in red
                 self.trace_lines = {}

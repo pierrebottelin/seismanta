@@ -11,14 +11,23 @@ import numpy as np
 from PyQt5 import QtWidgets
 from .canvas_manager import newWindow
 
-# Picked travel times: violet horizontal bar (half length in the units of the
-# x axis, m) and vertical uncertainty bar
-PICK_COLOR = "#8e24aa"
+# Picked travel times: flashy fuchsia (violet-pink) horizontal bar and vertical uncertainty bar
+PICK_COLOR = "#ff00ff"
+# Pick bar half length when no gather has been drawn yet (else: as wide as
+# the normalized signals, see pickHalfWidth)
 PICK_HALF_WIDTH = 0.45
 
 
 class PickDisplayMixin:
     """Display and lookup of picks in the data window."""
+
+    def pickHalfWidth(self):
+        """
+        Half length of the horizontal pick bar, in units of the x axis: the
+        maximum amplitude of the normalized signals of the gather on the
+        screen (amplitude factor times trace distance, set by the drawing).
+        """
+        return getattr(self, "pick_half_width", PICK_HALF_WIDTH)
 
     def picksPlot(self, fig, ax, col=PICK_COLOR):
         """
@@ -29,7 +38,7 @@ class PickDisplayMixin:
         ----------
         ax:  axes where to plot picks
         col: str
-            colour of the picks. Default: violet (PICK_COLOR)
+            colour of the picks. Default: fuchsia (PICK_COLOR)
 
         Returns
         -------
@@ -47,7 +56,7 @@ class PickDisplayMixin:
                 fil.append(self.traces.file[ntr])
             fil = np.array(fil, dtype=int)
             f_nr = np.unique(fil)
-            cols = [PICK_COLOR, "lime", "blue", "cyan", "yellow", "magenta",
+            cols = [PICK_COLOR, "lime", "blue", "cyan", "yellow", "purple",
                     "orange"]
             nchar = len(cols[0])
             for c in cols[1:]:
@@ -102,8 +111,8 @@ class PickDisplayMixin:
         if self.time_plt_min <= t <= self.time_plt_max:
             if h:
                 x_c = []
-                x_c.append(self.x[i]-PICK_HALF_WIDTH)
-                x_c.append(self.x[i]+PICK_HALF_WIDTH)
+                x_c.append(self.x[i]-self.pickHalfWidth())
+                x_c.append(self.x[i]+self.pickHalfWidth())
                 y_c = [t, t]
                 self.line, = self.axes[self.fig_plotted].plot(x_c, y_c, col)
 # If plot pick is called before the uncertainty of a travel time has been
@@ -144,6 +153,7 @@ class PickDisplayMixin:
         if ax is None:
             ax = self.axes[self.fig_plotted]
         x = float(self.x[i])
+        hw = self.pickHalfWidth()
         n = 0
         for line in list(ax.lines):
             xd = np.asarray(line.get_xdata(), dtype=float)
@@ -151,7 +161,7 @@ class PickDisplayMixin:
                 continue
             yd = np.asarray(line.get_ydata(), dtype=float)
             horizontal = np.allclose(
-                xd, [x-PICK_HALF_WIDTH, x+PICK_HALF_WIDTH]) and\
+                xd, [x-hw, x+hw]) and\
                 np.isclose(yd[0], yd[1])
             vertical = np.allclose(xd, [x, x])
             if horizontal or vertical:

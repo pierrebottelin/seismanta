@@ -8,7 +8,7 @@ Contains the following Class:
 
 import numpy as np
 from PyQt5 import QtWidgets, QtCore
-from .picking_display import PICK_COLOR, PICK_HALF_WIDTH
+from .picking_display import PICK_COLOR
 
 # Active trace of manual picking: the trace that the next click picks
 ACTIVE_COLOR = "#e00000"
@@ -164,8 +164,8 @@ class ManualPickMixin:
                 self.axes[self.fig_plotted].figure.canvas.draw()
                 self.traces.pick_times[self.itrace][self.ipk] = time_back
                 self.x_c = []
-                self.x_c.append(self.x[self.n_tr]-PICK_HALF_WIDTH)
-                self.x_c.append(self.x[self.n_tr]+PICK_HALF_WIDTH)
+                self.x_c.append(self.x[self.n_tr]-self.pickHalfWidth())
+                self.x_c.append(self.x[self.n_tr]+self.pickHalfWidth())
                 self.y_c = [time_back, time_back]
                 self.lin, = self.axes[self.fig_plotted].plot(self.x_c,
                                                              self.y_c, "k")
@@ -431,8 +431,8 @@ class ManualPickMixin:
 # If move picks is active, plot only horizontal line of pick position
         if self.main.function == "pick_move":
             self.x_c = []
-            self.x_c.append(self.x_plot[nt1]-PICK_HALF_WIDTH)
-            self.x_c.append(self.x_plot[nt1]+PICK_HALF_WIDTH)
+            self.x_c.append(self.x_plot[nt1]-self.pickHalfWidth())
+            self.x_c.append(self.x_plot[nt1]+self.pickHalfWidth())
             self.y_c = [self.traces.pick_times[trace][self.ipk],
                         self.traces.pick_times[trace][self.ipk]]
 # If change uncertainty is active, plot vertical line of pick,
@@ -556,8 +556,8 @@ class ManualPickMixin:
 # Uncertainty limits are defined by the second click
                     self.traces.set_pick(trace, tpk)
                     npi = 0
-                    x_coor = [self.x[self.n_tr]-PICK_HALF_WIDTH,
-                              self.x[self.n_tr]+PICK_HALF_WIDTH]
+                    x_coor = [self.x[self.n_tr]-self.pickHalfWidth(),
+                              self.x[self.n_tr]+self.pickHalfWidth()]
                     y_coor = [tpk, tpk]
                     self.lin, = self.axes[self.fig_plotted].plot(
                         x_coor, y_coor, PICK_COLOR)
