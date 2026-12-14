@@ -2914,6 +2914,8 @@ class Utilities:
             shot_x=self.sx, rec_x=self.gx, t_obs=self.dat, t_calc=self.calc,
             chi2=float(self.mgr.inv.chi2()),
             chi2_history=list(self.mgr.inv.chi2History),
+# RMS, RRMS and L1 of every iteration, recorded by the tomography window
+            misfit_history=list(getattr(self.w_tomo, "misfits", [])),
             iterations=int(self.mgr.inv.inv.iter()),
             smoothing=f"initial lambda = {self.smooth:g}, reduction factor "
             + f"per iteration = {self.s_fact:.2f}, z-weight (vertical / "

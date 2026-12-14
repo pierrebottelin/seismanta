@@ -98,6 +98,9 @@ class InversionResult:
 # pick, shown when hovering the data page; None: not known
     shot_nr: Any = None
     rec_nr: Any = None
+# Misfit after each iteration (0 = starting model): list of dicts of
+# misfit_statistics (rms and l1 in ms, rrms in %)
+    misfit_history: list = field(default_factory=list)
 
 
 def misfit_statistics(t_obs, t_calc):
@@ -107,13 +110,21 @@ def misfit_statistics(t_obs, t_calc):
     Returns
     -------
     dict with n, rms (L2 norm: sqrt(mean(dt**2))), l1 (mean |dt|) and
-    mean (mean dt), dt = t_calc - t_obs, same unit as the input.
+    mean (mean dt), dt = t_calc - t_obs, same unit as the input, and
+    rrms, relative RMS in %: sqrt(mean((dt/t_obs)**2))*100, over the picks
+    with t_obs > 0 (as pyGIMLi's rrms): short travel times weigh most.
     """
-    dt = np.asarray(t_calc, dtype=float)-np.asarray(t_obs, dtype=float)
+    t_obs = np.asarray(t_obs, dtype=float)
+    dt = np.asarray(t_calc, dtype=float)-t_obs
     if len(dt) == 0:
-        return {"n": 0, "rms": np.nan, "l1": np.nan, "mean": np.nan}
+        return {"n": 0, "rms": np.nan, "l1": np.nan, "mean": np.nan,
+                "rrms": np.nan}
+    pos = t_obs > 0
+    rrms = float(np.sqrt(np.mean((dt[pos]/t_obs[pos])**2))*100.) \
+        if pos.any() else np.nan
     return {"n": len(dt), "rms": float(np.sqrt(np.mean(dt**2))),
-            "l1": float(np.mean(np.abs(dt))), "mean": float(np.mean(dt))}
+            "l1": float(np.mean(np.abs(dt))), "mean": float(np.mean(dt)),
+            "rrms": rrms}
 
 
 def coverage_alpha(log_cov, cutoff, fade=FADE_DECADES):
@@ -351,6 +362,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.save_dir = save_dir
         self.chi2_0 = None
         self.history = []
+        self.misfits = []           # misfit_statistics of every iteration
         self.running = False
         self.diff = None
         self.density = True
@@ -468,7 +480,17 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
             "uncertainties.<br><b>chi² ≫ 1</b>: data not fitted (more "
             "iterations, less smoothing, or picking errors).<br>"
             "<b>chi² ≪ 1</b>: over-fitting (uncertainties too large, the "
-            "model may contain artefacts).")
+            "model may contain artefacts).<br><br>"
+            "Below, misfits dt = t<sub>calc</sub> − t<sub>obs</sub> without "
+            "the uncertainties (pyGIMLi minimises the L2 norm of dt "
+            "divided by the uncertainties, i.e. chi², with smoothing):<br>"
+            "<b>RMS</b> = √(mean dt²) in ms;<br>"
+            "<b>mean |dt|</b> (L1) in ms: less sensitive to a few bad picks "
+            "(RMS ≫ L1: some large misfits);<br>"
+            "<b>RRMS</b> = √(mean (dt/t<sub>obs</sub>)²) in %: each misfit "
+            "relative to its travel time. A misfit of 0.5 ms is 25 % of a "
+            "2 ms travel time near the shot, but 1 % of a 50 ms one: the "
+            "short times dominate the RRMS.")
         self.chi2_help.setTextFormat(QtCore.Qt.RichText)
         lay.addWidget(self.chi2_help)
         self.smooth_label = self._hint("")
@@ -596,13 +618,21 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
             chi2 = float(inv.chi2())
         except Exception:
             chi2 = np.nan
+# RMS, RRMS, L1 of this iteration (pyGIMLi travel times in s)
+        try:
+            mis = misfit_statistics(np.asarray(inv.dataVals)*1000.,
+                                    np.asarray(inv.response)*1000.)
+        except Exception:
+            mis = misfit_statistics([], [])
         if iteration == 0 or self.chi2_0 is None:
             self.chi2_0 = chi2
             self.history = [chi2]
+            self.misfits = [mis]
             text = (f"Starting model: {chi2_html(chi2)}<br>"
                     "Iteration 1 running...")
         else:
             self.history.append(chi2)
+            self.misfits.append(mis)
             of = f" of {self.max_iter}" if self.max_iter else ""
             if chi2 <= 1. or (self.max_iter and iteration >= self.max_iter):
                 nxt = "Finished: calculating rays, preparing the plots..."
@@ -612,6 +642,8 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
             text = (f"Iteration {iteration}{of} done: {chi2_html(chi2)} "
                     f"(target: 1)<br>Starting model: chi² = "
                     f"{self.chi2_0:.2f}<br>{nxt}")
+        text += (f"<br>RMS = {mis['rms']:.2f} ms, RRMS = {mis['rrms']:.1f} "
+                 f"%, mean |calc − obs| = {mis['l1']:.2f} ms")
         self.prog_label.setText(text)
         self.statusBar().showMessage(
             f"Inversion: iteration {iteration}, chi² = {chi2:.2f}")
@@ -634,10 +666,17 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self._refresh()
 
     def draw_progress_page(self):
-        """chi2 after each iteration (0 = starting model), coloured zones."""
+        """
+        chi2 after each iteration (0 = starting model) on coloured zones;
+        below: RMS and mean |calc - obs| in ms, then RRMS in %.
+        """
         fig = self.progress_page.fig
         fig.clear()
-        ax = fig.add_subplot()
+        gs = fig.add_gridspec(3, 1, height_ratios=[3., 1.3, 1.3],
+                              hspace=0.12)
+        ax = fig.add_subplot(gs[0])
+        ax_ms = fig.add_subplot(gs[1], sharex=ax)
+        ax_pc = fig.add_subplot(gs[2], sharex=ax)
         hist = np.asarray(self.res.chi2_history if self.res is not None
                           else self.history, dtype=float)
         if len(hist):
@@ -650,10 +689,34 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         ax.set_xlim(-0.3, max(n+1, min(self.max_iter or 5, 5))+0.3)
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
         chi2_bands(ax)
-        ax.set_xlabel("Iteration  (0 = starting model)")
         ax.set_ylabel("chi² (misfit / uncertainty)")
         ax.grid(True, which="both", alpha=0.3)
         ax.legend(fontsize=8, loc="upper center")
+        ax.tick_params(labelbottom=False)
+# Misfits in ms and in % (no zones: they depend on the pick uncertainties)
+        mis = self.misfits
+        it = np.arange(len(mis))
+        if len(mis):
+            ax_ms.plot(it, [m["rms"] for m in mis], "o-", color=ACCENT,
+                       lw=1.6, ms=5, label="RMS (L2)")
+            ax_ms.plot(it, [m["l1"] for m in mis], "s--",
+                       color=SERIES_COLORS[1], lw=1.2, ms=4,
+                       label="mean |calc − obs| (L1)")
+            ax_pc.plot(it, [m["rrms"] for m in mis], "o-", color="#7b3294",
+                       lw=1.6, ms=5, label="RRMS: RMS of (calc − obs)/obs")
+            ax_ms.legend(fontsize=8, loc="upper right")
+            ax_pc.legend(fontsize=8, loc="upper right")
+        ax_pc.text(0.01, 0.04, "relative to each travel time: the short "
+                   "times (near the shots) weigh most",
+                   transform=ax_pc.transAxes, ha="left", va="bottom",
+                   fontsize=8, color="0.35")
+        ax_ms.set_ylabel("Misfit [ms]")
+        ax_pc.set_ylabel("RRMS [%]")
+        for a in (ax_ms, ax_pc):
+            a.set_ylim(bottom=0.)
+            a.grid(True, alpha=0.3)
+        ax_ms.tick_params(labelbottom=False)
+        ax_pc.set_xlabel("Iteration  (0 = starting model)")
         if self.res is not None and not self.running:
             head = "Convergence of the inversion"
             last = [("final ", {}),
@@ -667,7 +730,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
             head = "Inversion progress"
             last = "waiting for the first forward calculation..."
         styled_title(ax, [head, last], fontsize=11)
-        fig.subplots_adjust(left=0.08, right=0.97, bottom=0.09, top=0.88)
+        fig.subplots_adjust(left=0.08, right=0.97, bottom=0.07, top=0.9)
         self.progress_page.canvas.draw_idle()
 
 # ----------------------------------------------------------------- result
@@ -678,6 +741,8 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         if save_dir is not None:
             self.save_dir = save_dir
         self.data = data_of(result)
+        if result.misfit_history:
+            self.misfits = list(result.misfit_history)
         self.diff = np.asarray(result.t_calc)-np.asarray(result.t_obs)
         self.stats = misfit_statistics(result.t_obs, result.t_calc)
         self.cell_area = np.array([polygon_area(c) for c in result.cells])
@@ -694,8 +759,9 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.prog_label.setText(
             f"Finished after {result.iterations} iterations: "
             f"{chi2_html(result.chi2)}<br>RMS (L2) = "
-            f"{self.stats['rms']:.2f} ms, mean |calc − obs| (L1) = "
-            f"{self.stats['l1']:.2f} ms, {self.stats['n']} picks")
+            f"{self.stats['rms']:.2f} ms, RRMS = {self.stats['rrms']:.1f} %, "
+            f"mean |calc − obs| (L1) = {self.stats['l1']:.2f} ms, "
+            f"{self.stats['n']} picks")
         self.statusBar().showMessage(
             f"Inversion finished: chi² = {result.chi2:.2f}")
         for act in [self.act_save] + self.fwi_actions:
@@ -1298,7 +1364,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         """
         files = []
         jobs = [(self.data_page, "data", (16., 14.), None),
-                (self.progress_page, "progress", (13., 8.), None)]
+                (self.progress_page, "progress", (13., 11.), None)]
         if self.res is not None:
             size = self.model_figure_size()
             jobs += [(self.model_page, name, size, k)
