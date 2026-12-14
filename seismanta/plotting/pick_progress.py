@@ -5,6 +5,8 @@ Picking progress in the right panel of the data window:
       of the profile (number and %), then the list title (Shot list...)
     - in the list, a very small bar below every gather name (shot, file,
       receiver): picked traces of this gather (with the % right of the name)
+    - orange background of a shot or file whose geophone co-located with
+      the shot has a pick far from t = 0 (see t0_correction.py)
 
 A trace counts as picked if it has at least one pick.
 """
@@ -16,6 +18,8 @@ PICKED_COLOR = "#2e9e44"           # green
 TRACK_COLOR = "#d9d9d9"
 MINI_BAR = 4                       # height of the bar in the list (pixels)
 FRACTION_ROLE = QtCore.Qt.UserRole + 1
+T0_WARN_ROLE = QtCore.Qt.UserRole + 2
+T0_WARN_COLOR = "#ffb74d"         # orange
 
 
 def picked_mask(traces):
@@ -53,10 +57,13 @@ class ProgressDelegate(QtWidgets.QStyledItemDelegate):
         frac = index.data(FRACTION_ROLE)
         if frac is None:
             return super().paint(painter, option, index)
-        # standard drawing (background, selection, name) in the full rect
-        super().paint(painter, option, index)
         r = option.rect
         selected = bool(option.state & QtWidgets.QStyle.State_Selected)
+        # time 0 warning: orange background (the selection colour wins)
+        if index.data(T0_WARN_ROLE) and not selected:
+            painter.fillRect(r, QtGui.QColor(T0_WARN_COLOR))
+        # standard drawing (background, selection, name) in the full rect
+        super().paint(painter, option, index)
         painter.save()
         # percentage, right of the name
         font = QtGui.QFont(option.font)
@@ -148,6 +155,9 @@ class PickProgressMixin:
         bar.setValue(n)
         bar.setFormat(f"{n} / {total}  ({100 * n / total:.1f} %)")
         lst = self.mplfigs
+        warn_files = self.t0WarningFiles() if hasattr(
+            self, "t0WarningFiles") else set()
+        files = np.asarray(traces.file)
         for row in range(lst.count()):
             item = lst.item(row)
             mask = gather_mask(traces, item.text(), row)
@@ -158,5 +168,13 @@ class PickProgressMixin:
             tip = None if frac is None else \
                 f"{int(picked[mask].sum())} / {int(mask.sum())} traces " \
                 f"picked ({100 * frac:.0f} %)"
+            warn = bool(frac is not None and warn_files
+                        and item.text().split(" ")[0] in ("Shot", "File")
+                        and warn_files & set(files[mask].tolist()))
+            item.setData(T0_WARN_ROLE, warn)
+            if warn:
+                tip += ("\nThe geophone at the shot has a pick far from "
+                        "t = 0: see Picking > Time 0 from co-located "
+                        "geophones")
             item.setToolTip(tip)
         lst.viewport().update()

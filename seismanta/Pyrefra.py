@@ -257,6 +257,14 @@ class Main(QtWidgets.QWidget):
             self.window.PlotCalculatedTimes.setEnabled(True)
         self.window.StorePicks.triggered.connect(self.traces.storePicks)
         self.window.StoreGimli.triggered.connect(self.traces.saveGimli)
+# Time 0 of the files from the picks of geophones co-located with the shots
+        self.window.T0Picks = QtWidgets.QAction(
+            "Time 0 from co-located geophones...", self.window)
+        self.window.T0Picks.setToolTip(
+            "The pick of the geophone at the shot point becomes the new "
+            "time 0 of the file (orange shots in the list: pick far from 0)")
+        self.window.T0Picks.triggered.connect(self.window.t0FromPicks)
+        self.window.Picking.addAction(self.window.T0Picks)
 # Menu Interpret, after menu Picking
         self.window.interpretMenu = QtWidgets.QMenu("Interpret",
                                                     self.window.menubar)

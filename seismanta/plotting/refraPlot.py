@@ -45,6 +45,7 @@ from .picking_display import PickDisplayMixin
 from .picking_manual import ManualPickMixin
 from .pick_progress import PickProgressMixin
 from .render import RenderMixin
+from .t0_correction import T0CorrectionMixin
 from .trace_processing import ProcessingMixin
 from .spectrum_tab import SpectrumTabMixin
 from .trace_table import TraceTableMixin
@@ -69,7 +70,8 @@ Ui_MainWindow, QMainWindow = loadUiType(
 class Window(CanvasMixin, ZoomMixin, RenderMixin, GatherMixin,
              InteractionMixin, PickDisplayMixin, ManualPickMixin,
              AutoPickMixin, ProcessingMixin, TraceTableMixin,
-             SpectrumTabMixin, PickProgressMixin, QMainWindow, Ui_MainWindow):
+             SpectrumTabMixin, PickProgressMixin, T0CorrectionMixin,
+             QMainWindow, Ui_MainWindow):
     """
     Data window of PyRefra: plotting, zooming and picking.
     The methods are implemented in the mixin classes listed above.

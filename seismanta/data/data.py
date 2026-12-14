@@ -193,13 +193,13 @@ class Data():
                     if abs(t_add) > 0:
                         print(f"     File {ifile}: time correction {t_add}")
                         if t_add < 0:
-                            ndt = int(-t_add/self.dt)
+                            ndt = int(round(-t_add/self.dt))
                             for j in range(len(self.st[-1])):
                                 self.st[-1][j].data[:self.nsamp-ndt] = \
                                     self.st[-1][j].data[ndt:self.nsamp]
                                 self.st[-1][j].data[self.nsamp-ndt:] = 0
                         else:
-                            ndt = int(t_add/self.dt)
+                            ndt = int(round(t_add/self.dt))
                             for j in range(len(self.st[-1])):
                                 self.st[-1][j].data[ndt:self.nsamp] = \
                                     self.st[-1][j].data[:self.nsamp-ndt]
