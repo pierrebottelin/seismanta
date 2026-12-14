@@ -38,6 +38,11 @@ def _load_main(work):
     files = sorted(str(p) for p in Path(work).glob("*.seg2"))
     QtWidgets.QFileDialog.getOpenFileNames = staticmethod(
         lambda *args, **kwargs: (files, ""))
+# The data files are chosen in a QFileDialog instance (not the static call)
+    QtWidgets.QFileDialog.exec_ = lambda self: 1
+    QtWidgets.QFileDialog.selectedFiles = lambda self: files
+    QtWidgets.QFileDialog.selectedNameFilter = \
+        lambda self: "seg2 (*.seg2 *.sg2)"
     return Pyrefra.Main(str(ROOT), str(work))
 
 
