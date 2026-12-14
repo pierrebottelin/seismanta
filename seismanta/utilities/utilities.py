@@ -33,6 +33,7 @@ from sklearn.linear_model import LinearRegression
 from . import constraints
 from .smooth_rays import smooth_ray_paths
 from .intercept_times import shot_picks
+from .output_capture import OutputCapture
 from ..plotting.intercept_window import InterceptTimesWindow
 from ..plotting.plus_minus_window import PlusMinusWindow
 from ..plotting.refraPlot import newWindow
@@ -2385,40 +2386,76 @@ class Utilities:
 
     def tomography(self, *args):
         """
-        Menu Interpret > Tomography. If a tomography has already been run
-        (its window may have been closed), ask whether to display its results
-        again or to re-run the inversion.
+        Menu Interpret > Tomography: the tomography window, without any
+        dialog. Its left column holds the settings of the inversion (step
+        Inversion, button "Run the inversion"); the results (step Model)
+        stay greyed until an inversion has finished. If the window exists
+        (even closed), it is shown again with its results.
         """
         w = self.w_tomo
-        if w is not None and getattr(w, "running", False):
+        if w is not None:
             w.showMaximized()
             w.raise_()
+            w.activateWindow()
             return
-        if w is not None and getattr(w, "res", None) is not None:
-            folder = os.path.basename(os.path.normpath(w.save_dir or ""))
-            box = QtWidgets.QMessageBox(
-                QtWidgets.QMessageBox.Question, "Tomography",
-                "Do you want to display the tomography results or re-run "
-                "the inversion?"
-                + (f"\n\nResults: folder {folder}" if folder else ""),
-                parent=self.window)
-            show = box.addButton("Display the results",
-                                 QtWidgets.QMessageBox.AcceptRole)
-            rerun = box.addButton("Re-run the inversion",
-                                  QtWidgets.QMessageBox.ActionRole)
-            box.addButton(QtWidgets.QMessageBox.Cancel)
-            box.setDefaultButton(show)
-            box.exec_()
-            if box.clickedButton() is show:
-                w.showMaximized()
-                w.raise_()
-                w.activateWindow()
-                return
-            if box.clickedButton() is not rerun:
-                return
         self.inversion()
 
-    def inversion(self, code=0):
+    def _tomo_settings(self):
+        """Settings of the inversion shown in the tomography window."""
+        return {"zmax": self.zmax, "max_cell": self.max_cell,
+                "lam": abs(self.smooth),
+                "optimize_lam": getattr(self, "opt_lambda", False),
+                "lam_factor": self.s_fact, "zweight": self.zSmooth,
+                "max_iter": self.maxiter, "v_top": self.vmin,
+                "v_bottom": self.vmax, "v_min": self.vmin_limit,
+                "v_max": self.vmax_limit,
+                "constraints_file": self.constraints_file,
+                "interface_weight": self.interface_weight}
+
+    def _apply_tomo_settings(self, s):
+        """Settings chosen in the tomography window -> parameters."""
+        self.zmax = float(s["zmax"])
+        self.max_cell = float(s["max_cell"])
+        self.smooth = abs(float(s["lam"]))
+        self.opt_lambda = bool(s["optimize_lam"])
+        self.s_fact = float(s["lam_factor"])
+        self.zSmooth = float(s["zweight"])
+# Avoid maximum number of iteration being 1, since this would not produce a
+#   final model (self.endModel is empty). It seems that pygimli counts the
+#   forward calculation of the starting model as first iteration.
+        self.maxiter = int(s["max_iter"])
+        self.maxiter = max(self.maxiter, 2) if self.maxiter > 0 else 0
+        self.vmin = float(s["v_top"])
+        self.vmax = float(s["v_bottom"])
+        self.vmin_limit = float(s["v_min"])
+        self.vmax_limit = float(s["v_max"])
+        self.constraints_file = str(s["constraints_file"] or "").strip()
+        self.interface_weight = min(max(float(s["interface_weight"]), 0.),
+                                    1.)
+# Colour scale: automatic; it is changed in the window (step Model)
+        self.v_scale_min = self.v_scale_max = 0.
+
+    def _tomo_data(self):
+        """Picks of the tomography (picks.sgt) for the window."""
+        return InversionData(
+            shot_x=self.sx, rec_x=self.gx,
+            t_obs=np.asarray(self.scheme("t"))*1000., title=self.main.title,
+            shot_nr=_point_numbers(self.sx, self.geom.sht_dict),
+            rec_nr=_point_numbers(self.gx, self.geom.rec_dict))
+
+    def _open_tomography_window(self):
+        """Tomography window: data, settings of the inversion, no result."""
+        if self.w_tomo is not None:
+            self.w_tomo.close()
+        self.w_tomo = InversionResultsWindow(
+            data=self._tomo_data(), max_iter=self.maxiter,
+            fwi={"SOFI2D": self.prepareSOFI2D, "ShaVi": self.prepareShaVi},
+            settings=self._tomo_settings(),
+            run=lambda s: self.inversion(settings=s))
+        self.w_tomo.showMaximized()
+        self.w_tomo.show_step(1)
+
+    def inversion(self, code=0, settings=None):
         """
         Function uses Pygimly for tomography inversion.
 
@@ -2519,90 +2556,19 @@ class Utilities:
             if not self.constraints_file and os.path.exists(
                     constraints.DEFAULT_FILE):
                 self.constraints_file = constraints.DEFAULT_FILE
-# Call dialog window for input of a number of inversion control parameters
-            results, okButton = self.main.dialog(
-                    ["Maximum depth (m, positive down)",
-                     "Maximum cell size [m2]",
-                     "Initial smoothing parameter (<0: optimize)",
-                     "Smoothing reduction per iteration",
-                     "Smoothing in z direction (0...1):",
-                     "Maximum iterations (0 = automatic)",
-                     "Initial velocity at surface [m/s]",
-                     "Initial velocity at bottom [m/s]",
-                     "Minimum allowed velocity [m/s]",
-                     "Maximum allowed velocity [m/s]",
-                     "\nIf min or max is 0, the corresponding limit\n"
-                     + " of the color scale is calculated automatically\n",
-                     "Velocity color scale min [m/s]",
-                     "Velocity color scale max [m/s]",
-                     "Type of color scale:",
-                     self.model_colors,
-                     "Plot rays on final model",
-                     "Show mesh cells on final model",
-                     "\nAdvanced - a priori information: interfaces and\n"
-                     + " borehole layer boundaries (CSV file, see the\n"
-                     + " PyRefra documentation). Empty: none.",
-                     "Constraints file",
-                     "Smoothing across these lines (0: none, 1: normal)"],
-                    ["e", "e", "e", "e", "e", "e", "e", "e", "e", "e", "l",
-                     "e", "e", "l", "b", "c", "c", "l", "e", "e"],
-                    [self.zmax, self.max_cell, self.smooth, self.s_fact, self.zSmooth,
-                     self.maxiter, self.vmin, self.vmax, self.vmin_limit,
-                     self.vmax_limit, None, self.v_scale_min, self.v_scale_max,
-                     None, self.color_number, None, int(self.mesh_flag),
-                     None, self.constraints_file, self.interface_weight],
-                    "Inversion parameters")
-
-            if not okButton:
-                print("\n Inversion cancelled")
+# The settings are given in the left column of the tomography window (step
+# Inversion), no dialog. Without settings: open the window; the inversion
+# starts with its button "Run the inversion"
+            if settings is None:
+                self._open_tomography_window()
                 self.main.function = "main"
                 return
-
-            self.zmax = float(results[0])
-            self.max_cell = float(results[1])
-            self.smooth = float(results[2])
-            if self.smooth < 0:
-                opt_flag = True
-                self.smooth *= -1.
-            else:
-                opt_flag = False
-            self.s_fact = float(results[3])
-            self.zSmooth = float(results[4])
-            self.maxiter = int(results[5])
-# Avoid maximum number of iteration being 1, since this would not produce a
-#   final model (self.endModel is empty). It seems that pygimli counts the
-#   forward calculation of the starting model as first iteration.
-            if self.maxiter > 0:
-                self.maxiter = max(self.maxiter, 2)
-            else:
-                self.maxiter = 0
-            self.vmin = float(results[6])
-            self.vmax = float(results[7])
-            self.vmin_limit = float(results[8])
-            self.vmax_limit = float(results[9])
-            try:
-                self.v_scale_min = float(results[11])
-                self.v_scale_max = float(results[12])
-            except IndexError:
-                self.v_scale_min = 150
-                self.v_scale_max = 6000
-            self.color_number = int(results[14])
+            self._apply_tomo_settings(settings)
+            opt_flag = self.opt_lambda
             color_scale = self.model_colors[self.color_number]
             if "Special" in color_scale:
-                if "1500" in color_scale:
-                    color_scale = "specialP"
-                else:
-                    color_scale = "specialS"
-            if int(results[15]) > -1:
-                self.rays_flag = True
-            else:
-                self.rays_flag = False
-            self.mesh_flag = int(results[16]) > -1
-            self.constraints_file = str(results[18] or "").strip()
-            try:
-                self.interface_weight = min(max(float(results[19]), 0.), 1.)
-            except (TypeError, ValueError):
-                self.interface_weight = 0.05
+                color_scale = "specialP" if "1500" in color_scale \
+                    else "specialS"
 # Read the a priori information (interfaces, borehole layer boundaries)
             self.constraint_lines = []
             if self.constraints_file:
@@ -2651,25 +2617,14 @@ class Utilities:
                                for line in self.constraint_lines}:
                     self.mgr.inv.setInterfaceConstraint(
                         marker, self.interface_weight)
-# Tomography window, opened now: Data (the picks), Inversion progress (chi2
-# after every iteration, drawn live), Model (greyed until the end)
-            if self.w_tomo is not None:
-                self.w_tomo.close()
-            self.w_tomo = InversionResultsWindow(
-                data=InversionData(
-                    shot_x=self.sx, rec_x=self.gx,
-                    t_obs=np.asarray(self.scheme("t"))*1000.,
-                    title=self.main.title,
-                    shot_nr=_point_numbers(self.sx, self.geom.sht_dict),
-                    rec_nr=_point_numbers(self.gx, self.geom.rec_dict)),
-                max_iter=self.maxiter,
-                fwi={"SOFI2D": self.prepareSOFI2D,
-                     "ShaVi": self.prepareShaVi})
-            self.w_tomo.showMaximized()
-            self.w_tomo.message("Building the mesh and the starting model, "
-                                "first forward calculation...")
-            self.w_tomo.show_step(1)
+# Tomography window: the same one, a new run (picks read again: data page),
+# chi2 after every iteration drawn live, Model greyed until the end
+            if self.w_tomo is None:
+                self._open_tomography_window()
             progress = self.w_tomo
+            progress.start_run(self._tomo_data(), self.maxiter)
+            progress.message("Building the mesh and the starting model, "
+                             "first forward calculation...")
             self.mgr.inv.setPostStep(progress.step)
 # Do tomography inversion. If maxiter == 0, stop iterationautomatically if
 # chi2<1 of if error does not decrease by more than 1% (dPhi=0.01) if
@@ -2687,10 +2642,15 @@ class Utilities:
             else:
                 kwargs["maxIter"] = self.maxiter
                 kwargs["limits"] = [self.vmin_limit, self.vmax_limit]
+            capture = OutputCapture(progress.term_append)
+            capture.start()
+            progress.poll_output = capture.poll
             try:
                 self.mgr.invert(self.scheme, **kwargs)
             finally:
                 self.mgr.inv.setPostStep(None)
+                capture.stop()
+                progress.poll_output = None
                 progress.inversion_done()
 # pass starting model from slowness to velocity
             self.startModel = 1./self.mgr.fop.startModel()
@@ -2845,11 +2805,6 @@ class Utilities:
             self.v_scale_max = max(self.q2_start, self.q2_end)
             self.v_scale_max = np.round(self.v_scale_max/100, 0)*100
         if self.v_scale_max < 1600 and color_scale == "specialP":
-            _ = QtWidgets.QMessageBox.warning(
-                None, "Warning", "Maximum velocity < 1600\nColor scale "
-                + "changed to rainbow\nOnce the plot is finished, you may "
-                + "press 'C' to change color scale",
-                QtWidgets.QMessageBox.Close)
             lin_scale = True
             color_scale = "rainbow"
 # Define color scale and colors for values above and below extreme scale values
@@ -2976,13 +2931,10 @@ class Utilities:
             smooth_rays_fn=partial(smooth_ray_paths, pg.Mesh(mesh),
                                    np.array(self.endModel_all),
                                    pg.DataContainer(self.mgr.fop.data)))
-# Same window as during the inversion (new one if it has been closed)
-        if self.w_tomo is None or not self.w_tomo.isVisible():
-            if self.w_tomo is not None:
-                self.w_tomo.close()
-            self.w_tomo = InversionResultsWindow(
-                result=result, fwi={"SOFI2D": self.prepareSOFI2D,
-                                    "ShaVi": self.prepareShaVi})
+# Same window as during the inversion (shown again if it has been closed)
+        if self.w_tomo is None:
+            self._open_tomography_window()
+        elif not self.w_tomo.isVisible():
             self.w_tomo.showMaximized()
         self.w_tomo.set_result(result, save_dir=self.p_aim)
         QtWidgets.QApplication.processEvents()

@@ -6,10 +6,12 @@ geoelec-ert), each step greyed until it is available:
     Data      observed travel times per shot; after the inversion also the
               calculated times, misfit matrix (shot position vs receiver
               position) and mean misfit per shot and per receiver.
-    Inversion progress
-              data misfit chi2 after every iteration, drawn live while the
-              inversion runs, on coloured zones (good fit, under-fitting,
-              over-fitting, data not explained).
+    Inversion settings of the inversion in boxes (no dialog), button "Run
+              the inversion", progress and what pyGIMLi prints (mini-
+              terminal, as in geoelec-ert); data misfit chi2 after every
+              iteration, drawn live while the inversion runs, on coloured
+              zones (good fit, under-fitting, over-fitting, data not
+              explained).
     Model     three tabs at the same scale: final model (rays, mesh cells,
               faded where the coverage is below a cut-off chosen with a
               slider, misfit statistics as a legend), ray coverage, starting
@@ -49,7 +51,7 @@ from matplotlib.colors import BoundaryNorm, Normalize
 from matplotlib.figure import Figure
 from matplotlib.offsetbox import AnchoredText
 from matplotlib.ticker import MaxNLocator
-from PyQt5 import QtCore, QtWidgets
+from PyQt5 import QtCore, QtGui, QtWidgets
 
 from ..colour_scale import (DEFAULT_CMAP, ColourScale, auto_limits,
                             known_cmap, outside)
@@ -227,13 +229,37 @@ STEPS = [
     ("Data", "Measured travel times (picks) of every shot. After the "
      "inversion: calculated times, misfit of every pick and mean misfit per "
      "shot and receiver. Click a curve to highlight its shot."),
-    ("Inversion progress", "Data misfit chi² after each iteration. The "
-     "coloured zones tell whether the fit is reasonable (green), too poor "
-     "(orange, red) or too good (orange, below 0.8: the noise is fitted)."),
+    ("Inversion", "Settings of the inversion, then Run. On the right, the "
+     "data misfit chi² after each iteration: the coloured zones tell whether "
+     "the fit is reasonable (green), too poor (orange, red) or too good "
+     "(orange, below 0.8: the noise is fitted)."),
     ("Model", "Final velocity model, ray coverage and starting model, in "
      "tabs at the same scale (zoom in one tab, the others follow). The "
      "final model is faded where the rays hardly pass."),
 ]
+# Left column as in geoelec-ert: boxes with a blue title, main button blue
+LINE = "#c3ccd5"
+SIDE_STYLE = (
+    f"QGroupBox {{ border: 1px solid {LINE}; border-radius: 4px; "
+    "margin-top: 1.4em; padding-top: 4px; }"
+    "QGroupBox::title { subcontrol-origin: margin; left: 8px; "
+    f"padding: 0 4px; color: {ACCENT}; font-weight: bold; }}"
+    f"QPushButton#primary {{ background: {ACCENT}; color: white; "
+    "font-weight: bold; border: 1px solid #1f4566; border-radius: 3px; "
+    "padding: 5px 12px; }"
+    "QPushButton#primary:hover { background: #346ca0; }"
+    "QPushButton#primary:disabled { background: #9fb3c6; "
+    "border-color: #9fb3c6; }")
+# Mini-terminal with what pyGIMLi prints (as in geoelec-ert)
+TERM_STYLE = ("QPlainTextEdit {{ background: #1e2329; color: #d8dee9; "
+              "border: 1px solid #3b4252; font-family: '{mono}', Consolas, "
+              "monospace; font-size: 7.5pt; }}")
+# Default settings of the inversion (see utilities.Utilities._tomo_settings)
+DEFAULT_SETTINGS = {"zmax": 20., "max_cell": 0., "lam": 200.,
+                    "optimize_lam": False, "lam_factor": 0.8, "zweight": 0.2,
+                    "max_iter": 0, "v_top": 200., "v_bottom": 4000.,
+                    "v_min": 150., "v_max": 6000., "constraints_file": "",
+                    "interface_weight": 0.05}
 MODEL_TABS = ["Model", "Ray coverage", "Starting model"]
 MODEL_FILES = ["model", "coverage", "start_model"]
 
@@ -362,7 +388,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
     """
 
     def __init__(self, data=None, result=None, max_iter=0, fwi=None,
-                 save_dir=""):
+                 save_dir="", settings=None, run=None):
         """
         data: InversionData (picks); taken from result if None
         result: InversionResult, if the inversion is already done
@@ -370,9 +396,16 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         fwi: dict format name -> function writing the model for a full-
              waveform inversion program (menu File)
         save_dir: folder of the results (figures)
+        settings: dict of the inversion settings shown in the left column
+             (keys of DEFAULT_SETTINGS)
+        run: function(settings) running the inversion (button "Run the
+             inversion"); None: no settings, no button (results only)
         """
         super().__init__()
         self.data = data if data is not None else data_of(result)
+        self.run_fn = run
+        self.settings0 = {**DEFAULT_SETTINGS, **(settings or {})}
+        self.poll_output = None     # reads pyGIMLi's output (OutputCapture)
         self.res = None
         self.max_iter = int(max_iter) if max_iter and max_iter < 1000 else 0
         self.fwi = fwi or {}
@@ -385,6 +418,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.density = True
         self.scale = ColourScale()  # velocity colour scale (models)
         self.auto_lim = (self.scale.vmin, self.scale.vmax)
+        self.scale_edited = False   # True once changed in the colour box
         self.setWindowTitle("Tomography")
         self.resize(1600, 1000)
         self._build_menu()
@@ -419,6 +453,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
     def _build_central(self):
         split = QtWidgets.QSplitter()
         left = QtWidgets.QWidget()
+        left.setStyleSheet(SIDE_STYLE)
         ll = QtWidgets.QVBoxLayout(left)
         ll.addWidget(QtWidgets.QLabel("<b>Tomography</b>"))
         self.steps = QtWidgets.QListWidget()
@@ -427,7 +462,11 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         font = self.steps.font()
         font.setPointSizeF(font.pointSizeF()*1.15)
         self.steps.setFont(font)
-        self.steps.setFixedHeight(self.steps.sizeHintForRow(0)*len(STEPS)
+# Row height: font + the padding of the style sheet (not yet applied when
+# sizeHintForRow is asked)
+        row = max(self.steps.sizeHintForRow(0),
+                  QtGui.QFontMetrics(font).height()+14)
+        self.steps.setFixedHeight(row*len(STEPS)
                                   + 2*self.steps.frameWidth()+6)
         self.steps.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
         self.steps.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
@@ -479,11 +518,143 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         lay.addStretch(1)
         return w
 
+    @staticmethod
+    def _dspin(lo, hi, value, decimals=0, step=1., suffix="", tip=""):
+        s = QtWidgets.QDoubleSpinBox()
+        s.setRange(lo, hi)
+        s.setDecimals(decimals)
+        s.setSingleStep(step)
+        s.setSuffix(suffix)
+        s.setValue(float(value))
+        s.setToolTip(tip)
+        return s
+
+    def _settings_boxes(self, lay):
+        """Boxes of the settings of the inversion (left column)."""
+        s = self.settings0
+        self.settings_boxes = []
+
+        box = QtWidgets.QGroupBox("Mesh")
+        form = QtWidgets.QFormLayout(box)
+        self.s_zmax = self._dspin(1., 1e4, s["zmax"], 1, 1., " m",
+                                  "Depth of the model (positive down). "
+                                  "Default: a third of the largest offset.")
+        form.addRow("Maximum depth:", self.s_zmax)
+        self.s_cell = self._dspin(0., 1e5, s["max_cell"], 1, 1., " m²",
+                                  "Largest area of a mesh cell (triangle): "
+                                  "smaller = finer model, much slower. "
+                                  "No limit: pyGIMLi's mesh, finer near "
+                                  "the geophones.")
+        self.s_cell.setSpecialValueText("no limit")
+        form.addRow("Max. cell size:", self.s_cell)
+        self.settings_boxes.append(box)
+
+        box = QtWidgets.QGroupBox("Starting model")
+        form = QtWidgets.QFormLayout(box)
+        tip = ("The starting model has a vertical velocity gradient, from "
+               "the velocity at the surface to the velocity at the bottom.")
+        self.s_vtop = self._dspin(1., 2e4, s["v_top"], 0, 50., " m/s", tip)
+        self.s_vbot = self._dspin(1., 2e4, s["v_bottom"], 0, 100., " m/s",
+                                  tip)
+        form.addRow("Velocity at surface:", self.s_vtop)
+        form.addRow("Velocity at bottom:", self.s_vbot)
+        self.settings_boxes.append(box)
+
+        box = QtWidgets.QGroupBox("Smoothing (regularisation)")
+        form = QtWidgets.QFormLayout(box)
+        self.s_lam = self._dspin(0.01, 1e6, s["lam"], 2, 10., "",
+                                 "λ: weight of the smoothness of the model "
+                                 "against the fit of the data. Large: smooth "
+                                 "model, poorer fit.")
+        form.addRow("Initial λ:", self.s_lam)
+        self.cb_opt_lam = QtWidgets.QCheckBox("Optimize λ (L-curve)")
+        self.cb_opt_lam.setChecked(bool(s["optimize_lam"]))
+        self.cb_opt_lam.setToolTip("pyGIMLi chooses λ at each iteration.")
+        form.addRow(self.cb_opt_lam)
+        self.s_lamf = self._dspin(0.05, 1., s["lam_factor"], 2, 0.05, "",
+                                  "λ is multiplied by this factor after each "
+                                  "iteration (1: constant).")
+        form.addRow("λ factor / iteration:", self.s_lamf)
+        self.s_zw = self._dspin(0., 1., s["zweight"], 2, 0.05, "",
+                                "Vertical / horizontal smoothness (0...1). "
+                                "Small: horizontal layers favoured.")
+        form.addRow("z weight:", self.s_zw)
+        self.settings_boxes.append(box)
+
+        box = QtWidgets.QGroupBox("Iterations and velocity limits")
+        form = QtWidgets.QFormLayout(box)
+        self.s_iter = QtWidgets.QSpinBox()
+        self.s_iter.setRange(0, 200)
+        self.s_iter.setValue(int(s["max_iter"]))
+        self.s_iter.setSpecialValueText("automatic")
+        self.s_iter.setToolTip("automatic: stop when chi² < 1 or when it "
+                               "decreases by less than 1 %.")
+        form.addRow("Max. iterations:", self.s_iter)
+        tip = "Velocities the model may never go below / above."
+        self.s_vmin = self._dspin(0., 2e4, s["v_min"], 0, 50., " m/s", tip)
+        self.s_vmax = self._dspin(0., 5e4, s["v_max"], 0, 100., " m/s", tip)
+        form.addRow("Minimum velocity:", self.s_vmin)
+        form.addRow("Maximum velocity:", self.s_vmax)
+        self.settings_boxes.append(box)
+
+        box = QtWidgets.QGroupBox("A priori information (advanced)")
+        box.setToolTip("Interfaces and borehole layer boundaries (CSV file, "
+                       "see the PyRefra documentation): the mesh follows "
+                       "them and the smoothing across them is reduced.")
+        form = QtWidgets.QFormLayout(box)
+        row = QtWidgets.QHBoxLayout()
+        self.e_constraints = QtWidgets.QLineEdit(str(s["constraints_file"]
+                                                     or ""))
+        self.e_constraints.setPlaceholderText("none")
+        b = QtWidgets.QPushButton("...")
+        b.setFixedWidth(28)
+        b.setToolTip("Choose the constraints file (CSV)")
+        b.clicked.connect(self._browse_constraints)
+        row.addWidget(self.e_constraints, 1)
+        row.addWidget(b)
+        form.addRow("File:", row)
+        self.s_iw = self._dspin(0., 1., s["interface_weight"], 2, 0.05, "",
+                                "Smoothing across these lines: 0 none, "
+                                "1 normal.")
+        form.addRow("Smoothing across:", self.s_iw)
+        self.settings_boxes.append(box)
+        for box in self.settings_boxes:
+            lay.addWidget(box)
+
+    def _browse_constraints(self):
+        fn, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self, "Constraints file", self.e_constraints.text(),
+            "CSV files (*.csv);;All files (*)")
+        if fn:
+            self.e_constraints.setText(fn)
+
+    def settings_values(self):
+        """Settings chosen in the left column (dict, keys of
+        DEFAULT_SETTINGS)."""
+        return {"zmax": self.s_zmax.value(), "max_cell": self.s_cell.value(),
+                "lam": self.s_lam.value(),
+                "optimize_lam": self.cb_opt_lam.isChecked(),
+                "lam_factor": self.s_lamf.value(), "zweight": self.s_zw.value(),
+                "max_iter": self.s_iter.value(), "v_top": self.s_vtop.value(),
+                "v_bottom": self.s_vbot.value(), "v_min": self.s_vmin.value(),
+                "v_max": self.s_vmax.value(),
+                "constraints_file": self.e_constraints.text().strip(),
+                "interface_weight": self.s_iw.value()}
+
     def _progress_side(self):
-        w = QtWidgets.QWidget()
-        lay = QtWidgets.QVBoxLayout(w)
+        inner = QtWidgets.QWidget()
+        lay = QtWidgets.QVBoxLayout(inner)
         lay.setContentsMargins(0, 6, 0, 0)
         lay.addWidget(self._hint(STEPS[1][1]))
+        if self.run_fn is not None:
+            self._settings_boxes(lay)
+            self.b_run = QtWidgets.QPushButton("▶  Run the inversion")
+            self.b_run.setObjectName("primary")
+            self.b_run.setToolTip("The picks are read again (changes made "
+                                  "in the data window are taken into "
+                                  "account), then the inversion runs.")
+            self.b_run.clicked.connect(self._run_clicked)
+            lay.addWidget(self.b_run)
         self.prog_bar = QtWidgets.QProgressBar()
         self.prog_bar.setRange(0, 1000)
         self.prog_bar.setTextVisible(False)
@@ -491,6 +662,23 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.prog_label = self._hint("")
         self.prog_label.setTextFormat(QtCore.Qt.RichText)
         lay.addWidget(self.prog_label)
+# What pyGIMLi prints while it works (its terminal output), last run
+        self.l_term = QtWidgets.QLabel("pyGIMLi output:")
+        self.l_term.setStyleSheet("color: #52606d;")
+        self.term = QtWidgets.QPlainTextEdit()
+        self.term.setReadOnly(True)
+        self.term.setLineWrapMode(QtWidgets.QPlainTextEdit.NoWrap)
+        self.term.setMaximumBlockCount(5000)
+        self.term.setMinimumHeight(170)
+        mono = QtGui.QFontDatabase.systemFont(
+            QtGui.QFontDatabase.FixedFont).family()
+        self.term.setStyleSheet(TERM_STYLE.format(mono=mono))
+        self.term.setToolTip(
+            "pyGIMLi's own messages: mesh, forward calculations, chi² of "
+            "each iteration, stop criterion.")
+        for w in (self.l_term, self.term):
+            w.setVisible(False)
+            lay.addWidget(w)
         self.chi2_help = self._hint(
             "<b>chi²</b> (chi-square) is the mean of the squared misfits "
             "weighted by the pick uncertainties: "
@@ -515,7 +703,86 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.smooth_label = self._hint("")
         lay.addWidget(self.smooth_label)
         lay.addStretch(1)
-        return w
+        scroll = QtWidgets.QScrollArea()
+        scroll.setWidget(inner)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        return scroll
+
+# ------------------------------------------------------------------- run
+    def term_clear(self):
+        self.term.clear()
+        for w in (self.l_term, self.term):
+            w.setVisible(True)
+
+    def term_append(self, text):
+        """Add lines at the end; keep the end visible unless the user
+        scrolled up."""
+        bar = self.term.verticalScrollBar()
+        at_end = bar.value() >= bar.maximum()-2
+        self.term.appendPlainText(text)
+        if at_end:
+            bar.setValue(bar.maximum())
+
+    def _poll(self):
+        if self.poll_output is not None:
+            try:
+                self.poll_output()
+            except Exception as error:                   # noqa: BLE001
+                self.poll_output = None
+                print(f"pyGIMLi output not shown: {error}")
+
+    def _set_running(self, on):
+        self.running = bool(on)
+        for w in getattr(self, "settings_boxes", []):
+            w.setEnabled(not on)
+        if hasattr(self, "b_run"):
+            self.b_run.setEnabled(not on)
+            self.b_run.setText("⧗  Inversion running..." if on else
+                               "▶  Run the inversion")
+        self._set_step_status()
+
+    def _run_clicked(self):
+        if self.running or self.run_fn is None:
+            return
+        s = self.settings_values()
+        if s["v_bottom"] < s["v_top"]:
+            QtWidgets.QMessageBox.warning(
+                self, "Tomography", "The velocity at the bottom of the "
+                "starting model is smaller than at the surface.")
+            return
+        try:
+            self.run_fn(s)
+        except Exception as error:                       # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+            self._set_running(False)
+            text = f"Inversion stopped: {error}"
+            self.prog_label.setText(f"<b style='color:{CHI2_RED}'>{text}</b>")
+            self.statusBar().showMessage(text)
+            if self.term.isVisible():
+                self.term_append(text)
+
+    def start_run(self, data, max_iter=0):
+        """A new inversion starts: picks read again, no result any more."""
+        self.data = data
+        self.res = None
+        self.max_iter = int(max_iter) if max_iter and max_iter < 1000 else 0
+        self.chi2_0 = None
+        self.history = []
+        self.misfits = []
+        self.diff = None
+        for act in [self.act_save] + self.fwi_actions:
+            act.setEnabled(False)
+        self.prog_bar.setValue(0)
+        self.smooth_label.setText("")
+        self.term_clear()
+        self._set_running(True)
+        self.draw_data_page()
+        self.draw_progress_page()
+        self.show_step(1)
+        self._refresh()
 
     def _model_side(self):
         w = QtWidgets.QWidget()
@@ -634,8 +901,9 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
 
     def message(self, text):
         """Phase of the inversion (status bar and left column)."""
-        self.running = True
-        self._set_step_status()
+        if not self.running:
+            self._set_running(True)
+        self._poll()
         self.prog_label.setText(text)
         self.statusBar().showMessage(text)
         self._refresh()
@@ -643,8 +911,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
     def step(self, iteration, inv):
         """Post-step function of the pyGIMLi inversion."""
         if not self.running:
-            self.running = True
-            self._set_step_status()
+            self._set_running(True)
             self.show_step(1)
         try:
             chi2 = float(inv.chi2())
@@ -682,6 +949,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.prog_bar.setValue(int(round(1000*self._fraction(iteration,
                                                                chi2))))
         self.draw_progress_page()
+        self._poll()
         self._refresh()
 
     def _fraction(self, iteration, chi2):
@@ -769,7 +1037,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
     def set_result(self, result, save_dir=None):
         """Result of the inversion: draw everything, open the Model step."""
         self.res = result
-        self.running = False
+        self._set_running(False)
         if save_dir is not None:
             self.save_dir = save_dir
         self.data = data_of(result)
@@ -815,6 +1083,10 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         final = np.asarray(result.final_model, dtype=float)
         covered = final[cov > 0] if np.any(cov > 0) else final
         self.auto_lim = auto_limits(result.start_model, covered)
+# Kept as it is once changed by the user (new runs: same colours)
+        if self.scale_edited:
+            self.scale_box.refresh()
+            return
         s = self.scale
         name = result.cmap_name or DEFAULT_CMAP
         s.cmap = name if known_cmap(name) else DEFAULT_CMAP
@@ -845,6 +1117,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
 
     def _scale_changed(self):
         """The colour scale was edited: redraw the models (same zoom)."""
+        self.scale_edited = True
         self.scale_box.refresh()
         if self.res is None or not hasattr(self, "ax_final"):
             return
