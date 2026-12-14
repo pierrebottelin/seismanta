@@ -273,7 +273,7 @@ class Main(QtWidgets.QWidget):
             "then marked with a dot until they are checked")
         self.window.BatchPicks.triggered.connect(self.window.batchPicking)
         self.window.Picking.addAction(self.window.BatchPicks)
-# Menu Interpret, after menu Picking
+        self.sectionPickingMenu()# Menu Interpret, after menu Picking
         self.window.interpretMenu = QtWidgets.QMenu("Interpret",
                                                     self.window.menubar)
         self.window.menubar.insertMenu(self.window.Filter.menuAction(),
@@ -373,6 +373,38 @@ class Main(QtWidgets.QWidget):
             else:
                 self.function = "main"
         return True
+
+    def sectionPickingMenu(self):
+        """
+        Menu Picking in sections with a title: this gather, several shots,
+        edit picks, display and save.
+        """
+        w = self.window
+        menu = w.Picking
+        sections = [
+            ("Picking on this gather", [w.ManualPicks, w.AmpPicks, w.StaLta,
+                                        w.CorrelationPicks]),
+            ("Picking on several shots", [w.BatchPicks, w.T0Picks]),
+            ("Edit picks", [w.MovePicks, w.Uncertainty_change,
+                            w.erasePicks]),
+            ("Display and save", [w.plotAllPicks, w.PlotCalculatedTimes,
+                                  w.falseCol, w.StorePicks, w.StoreGimli]),
+        ]
+        menu.clear()
+        for i, (title, actions) in enumerate(sections):
+            if i:
+                menu.addSeparator()
+# Title of the section: a label (QMenu.addSection shows no text with the
+# Windows style)
+            label = QLabel(title)
+            label.setStyleSheet("color: #555555; font-weight: bold; "
+                                "padding: 3px 8px 1px 8px;")
+            head = QtWidgets.QWidgetAction(menu)
+            head.setDefaultWidget(label)
+            head.setEnabled(False)
+            menu.addAction(head)
+            for act in actions:
+                menu.addAction(act)
 
     def eventFilter(self, obj, event):
         """
