@@ -92,6 +92,10 @@ APP_ID = f"geoseisrefra.{APP_NAME.lower()}"
 # Optional images of a derived program (resources/<name>_icon.png,
 # <name>_logo.png); without them, the drawn "SR" icon and the PyRefra logo
 APP_ICON_FILE = RESOURCES / f"{APP_NAME.lower()}_icon.png"
+# Icon of the windows and of the task bar: logo with the name (white rounded
+# square, readable on light and dark task bars); the start screen keeps
+# APP_ICON_FILE
+APP_TASKBAR_FILE = RESOURCES / f"{APP_NAME.lower()}_icon_named.png"
 
 
 def icon_pixmap(size=256):
@@ -145,15 +149,21 @@ def icon_pixmap(size=256):
 def app_icon():
     """QIcon of the application, in several sizes."""
     icon = QtGui.QIcon()
+    named = QtGui.QPixmap(str(APP_TASKBAR_FILE)) \
+        if APP_TASKBAR_FILE.exists() else QtGui.QPixmap()
     for size in (16, 24, 32, 48, 64, 128, 256):
-        icon.addPixmap(icon_pixmap(size))
+        if not named.isNull():
+            icon.addPixmap(named.scaled(size, size, QtCore.Qt.KeepAspectRatio,
+                                        QtCore.Qt.SmoothTransformation))
+        else:
+            icon.addPixmap(icon_pixmap(size))
     return icon
 
 
 def set_windows_app_id():
     """
     On Windows, give the process its own application id, so that the task
-    bar shows the PyRefra icon instead of the Python icon. Call before the
+    bar shows the icon of the program instead of the Python icon. Call before the
     QApplication is created.
     """
     import sys

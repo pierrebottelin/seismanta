@@ -61,9 +61,15 @@ if __name__ == "__main__":
         __package__ = "Pyrefra"
 
     try:
-# Own application id: the Windows task bar shows the PyRefra icon
+# Own application id: the Windows task bar shows the SeisManta icon (logo
+# with the name) instead of the Python icon
         set_windows_app_id()
         app = QtWidgets.QApplication(sys.argv)
+# Name of the program, added by Qt to the title of every window
+# ("Data window - SeisManta") and shown in the task bar
+        from seismanta.version import APP_NAME
+        app.setApplicationName(APP_NAME)
+        app.setApplicationDisplayName(APP_NAME)
         splash = show_splash(app)
         from seismanta import Pyrefra
 # Close the start screen before the file dialog opens, so it never hides it

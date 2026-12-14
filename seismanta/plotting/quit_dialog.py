@@ -29,7 +29,7 @@ class QuitDialog(QtWidgets.QDialog):
     def __init__(self, options, parent=None):
         """options: list of (key, text, checked by default)."""
         super().__init__(parent)
-        self.setWindowTitle(f"Quit {APP_NAME}")
+        self.setWindowTitle("Quit")
         lay = QtWidgets.QVBoxLayout(self)
         head = QtWidgets.QLabel(
             f"<b>Are you sure you want to quit {APP_NAME}?</b>")
