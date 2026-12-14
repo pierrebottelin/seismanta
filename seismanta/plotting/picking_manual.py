@@ -9,9 +9,115 @@ Contains the following Class:
 import numpy as np
 from PyQt5 import QtWidgets, QtCore
 
+# Active trace of manual picking: the trace that the next click picks
+ACTIVE_COLOR = "#e00000"
+ACTIVE_WIDTH = 1.6             # points (at least; twice the normal width)
+
 
 class ManualPickMixin:
     """Interactive editing of picks."""
+
+    def activeCandidates(self):
+        """Screen indices of the drawn (not empty) traces, sorted by x."""
+        lines = getattr(self, "trace_lines", {})
+        return sorted(lines, key=lambda i: self.x[i])
+
+    def setActiveTrace(self, i, draw=True):
+        """
+        Make trace i (index on the screen) the active trace of manual
+        picking: drawn in red and thicker, the others keep their colour.
+        i = None: no active trace any more.
+        """
+        lines = getattr(self, "trace_lines", {})
+        old = getattr(self, "active_trace", None)
+        style = getattr(self, "_active_style", None)
+        if old is not None and old in lines and style is not None:
+            line = lines[old]
+            line.set_color(style[0])
+            line.set_linewidth(style[1])
+            line.set_zorder(style[2])
+        self.active_trace = None
+        self._active_style = None
+        if i is not None and i in lines:
+            line = lines[i]
+            self._active_style = (line.get_color(), line.get_linewidth(),
+                                  line.get_zorder())
+            line.set_color(ACTIVE_COLOR)
+            line.set_linewidth(max(2*line.get_linewidth(), ACTIVE_WIDTH))
+            line.set_zorder(line.get_zorder()+0.5)
+            self.active_trace = i
+            self.n_tr = i
+            self.itrace = self.actual_traces[i]
+            self.p_s = self.traces.shot[self.itrace]
+            self.p_r = self.traces.receiver[self.itrace]
+        if draw and lines:
+            next(iter(lines.values())).figure.canvas.draw_idle()
+
+    def restoreActiveTrace(self):
+        """
+        After a new drawing of the gather (zoom...), draw the active trace in
+        red again.
+        """
+        i = getattr(self, "active_trace", None)
+        if i is None:
+            return
+        self.active_trace = None
+        self.setActiveTrace(i, draw=False)
+
+    def startActiveTrace(self):
+        """First active trace: the trace nearest to the shot."""
+        cand = self.activeCandidates()
+        if not cand:
+            self.active_trace = None
+            return
+        offsets = np.abs(np.asarray(self.x_off, dtype=float)[cand])
+        self.shot_x_screen = self.x[cand[int(np.argmin(offsets))]]
+        self.active_trace = None
+        self.setActiveTrace(cand[int(np.argmin(offsets))])
+
+    def moveActiveTrace(self, direction):
+        """
+        Left / right arrow during manual picking: the next drawn trace to the
+        left (direction -1) or to the right (+1) becomes the active trace.
+        A pick still waiting for its uncertainty gets the default one.
+        """
+        cand = self.activeCandidates()
+        i = getattr(self, "active_trace", None)
+        if not cand or i is None:
+            return
+        self.closePendingPick()
+        k = cand.index(i) if i in cand else 0
+        k = min(max(k+int(direction), 0), len(cand)-1)
+        self.setActiveTrace(cand[k])
+
+    def advanceActiveTrace(self):
+        """After a pick: next trace, away from the shot."""
+        i = getattr(self, "active_trace", None)
+        if i is None:
+            return
+        x_shot = getattr(self, "shot_x_screen", self.x[i])
+        self.moveActiveTrace(-1 if self.x[i] < x_shot else 1)
+
+    def closePendingPick(self):
+        """
+        A pick given by a first click, without the second click for its
+        uncertainty, gets the default uncertainty.
+        """
+        if getattr(self, "press", 0) != 1:
+            return
+        self.press = 0
+        trace = self.itrace
+        npi = self.traces.npick[trace]-1
+        if npi < 0:
+            return
+        umin = getattr(self, "manual_umin", self.data.dt)
+        tpk = self.traces.pick_times[trace][npi]
+        try:
+            self.traces.pick_times_min[trace][npi] = tpk-umin
+            self.traces.pick_times_max[trace][npi] = tpk+umin
+        except (KeyError, IndexError, NameError):
+            self.traces.pick_times_min[trace].append(tpk-umin)
+            self.traces.pick_times_max[trace].append(tpk+umin)
 
     def pickMove(self):
         """
@@ -375,11 +481,16 @@ class ManualPickMixin:
         """
         Manual picking
 
-        Press left mouse button to define the position of a pick. Then click
-        again left mouse button to define the uncertainty range around the
-        pick. Only one pick per trace: picking a trace again replaces its pick
+        One trace is active (red): at the start the trace nearest to the
+        shot, then the left / right arrows choose another one. Press left
+        mouse button to define the time of the pick of the active trace
+        (wherever the click is in x). Then click again left mouse button to
+        define the uncertainty range around the pick; the next trace away
+        from the shot becomes active. Only one pick per trace: picking a
+        trace again replaces its pick
 
-        Click central mouse button (wheel) to erase a pick
+        Click central mouse button (wheel) to erase the pick of the active
+        trace
 
         Click right mouse button to finish manual picking
         """
@@ -394,6 +505,7 @@ class ManualPickMixin:
             umin = 2*self.unc_base*self.data.dt
         else:
             umin = self.unc_base*self.data.dt
+        self.manual_umin = umin
         self.end = False
         figure = self.figs[self.fig_plotted]
         xpk = []
@@ -418,6 +530,8 @@ class ManualPickMixin:
                                              self.t_pk[i]-umin,
                                              self.t_pk[i]+umin)
                         print(f"Pick at shot {sht+1}, receiver {stn+1}")
+                    figure.canvas.mpl_disconnect(self.cidpress)
+                    self.setActiveTrace(None, draw=False)
                     self.drawNew(True)
                     self.traces.storePicks()
                     self.end = True
@@ -426,10 +540,14 @@ class ManualPickMixin:
 # First click at the position of the pick
                 if self.press == 0:
                     tpk = event.ydata
-                    ret = self.searchTrace(event.xdata)
-                    if not ret:
-                        print("Mouse outside axis")
-                        return
+                    if self.active_trace is None:
+                        ret = self.searchTrace(event.xdata)
+                        if not ret:
+                            print("Mouse outside axis")
+                            return
+                    else:
+# The active trace is picked, wherever the click is in x
+                        self.setActiveTrace(self.active_trace, draw=False)
                     self.press = 1
                     trace = self.itrace
                     sht = self.p_s
@@ -474,14 +592,25 @@ class ManualPickMixin:
                                                                  y_coor, "r")
                     self.axes[self.fig_plotted].draw_artist(self.lin)
                     self.canvas.blit(self.axes[self.fig_plotted].bbox)
+# Next trace, away from the shot
+                    self.advanceActiveTrace()
             elif event.button == 2:
-                self.searchPick(event.xdata, event.ydata)
+                if self.active_trace is None:
+                    self.searchPick(event.xdata, event.ydata)
+                else:
+# Pick of the active trace (nearest in time if there are several)
+                    self.closePendingPick()
+                    self.setActiveTrace(self.active_trace, draw=False)
+                    self.ipk = 0
+                    times = self.traces.pick_times[self.itrace]
+                    if self.traces.npick[self.itrace] > 1:
+                        self.ipk = int(np.argmin(
+                            np.abs(np.array(times) - event.ydata)))
                 trace = self.itrace
                 sht = self.p_s
                 stn = self.p_r
                 npi = self.traces.npick[trace]
                 if npi < 1:
-                    self.main.function = "main"
                     return
                 print(f"Erase pick nr {self.ipk+1} at shot {sht+1},"
                       + f"receiver {stn+1}")
@@ -515,9 +644,11 @@ class ManualPickMixin:
                             append(tpk-umin)
                         self.traces.pick_times_max[self.itrace].\
                             append(tpk+umin)
+                self.press = 0
                 self.lin.set_animated(False)
                 self.finish = True
                 figure.canvas.mpl_disconnect(self.cidpress)
+                self.setActiveTrace(None, draw=False)
                 self.drawNew(True)
 # Change help text to main module
                 self.setHelp(self.main_text)
@@ -595,6 +726,9 @@ class ManualPickMixin:
 
 # Prepare self.lin to plot picks into.
         self.lin, = self.axes[self.fig_plotted].plot(xpk, tpk, animated=True)
+# Active trace (red), moved by the left / right arrows
+        self.active_trace = None
+        self.startActiveTrace()
         self.cidpress = figure.canvas.mpl_connect(
             'button_press_event', onPress)
         while self.end is False:

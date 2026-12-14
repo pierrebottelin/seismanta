@@ -130,25 +130,28 @@ class newWindow(QWidget):
 PLOTTED_COLOR = "#1f4e9c"
 
 # Cursor of the picking modes (manual, correlation, moving picks...): thin
-# crosshair, red with a white outline (visible on black and coloured
-# traces), open in the middle so that the picked point stays visible
+# horizontal line (time is picked, the trace is chosen by the click position
+# or, in manual picking, is the red active trace), red with a white outline
+# (visible on black and coloured traces), open in the middle so that the
+# picked point stays visible
 PICK_CURSOR_COLOR = "#d62728"
-PICK_CURSOR_SIZE = 41          # pixels (odd: the hot spot is the centre)
+PICK_CURSOR_WIDTH = 61         # pixels (odd: the hot spot is the centre)
+PICK_CURSOR_HEIGHT = 7         # pixels (odd)
 PICK_CURSOR_GAP = 4            # half width of the open centre (pixels)
 _pick_cursor = None
 
 
 def pick_cursor():
-    """The crosshair cursor of the picking modes (created once)."""
+    """The horizontal cursor of the picking modes (created once)."""
     global _pick_cursor
     if _pick_cursor is not None:
         return _pick_cursor
-    n, c, g = PICK_CURSOR_SIZE, PICK_CURSOR_SIZE // 2, PICK_CURSOR_GAP
-    pm = QtGui.QPixmap(n, n)
+    n, h, g = PICK_CURSOR_WIDTH, PICK_CURSOR_HEIGHT, PICK_CURSOR_GAP
+    c, cy = n // 2, h // 2
+    pm = QtGui.QPixmap(n, h)
     pm.fill(QtCore.Qt.transparent)
     p = QtGui.QPainter(pm)
-    segments = [(0, c, c-g, c), (c+g, c, n-1, c),
-                (c, 0, c, c-g), (c, c+g, c, n-1)]
+    segments = [(0, cy, c-g, cy), (c+g, cy, n-1, cy)]
     for color, width in (("white", 3), (PICK_CURSOR_COLOR, 1)):
         pen = QtGui.QPen(QtGui.QColor(color), width)
         pen.setCapStyle(QtCore.Qt.FlatCap)
@@ -156,10 +159,10 @@ def pick_cursor():
         for x0, y0, x1, y1 in segments:
             p.drawLine(x0, y0, x1, y1)
 # Centre: one red point on white, the exact position of the pick
-    p.fillRect(c-1, c-1, 3, 3, QtGui.QColor("white"))
-    p.fillRect(c, c, 1, 1, QtGui.QColor(PICK_CURSOR_COLOR))
+    p.fillRect(c-1, cy-1, 3, 3, QtGui.QColor("white"))
+    p.fillRect(c, cy, 1, 1, QtGui.QColor(PICK_CURSOR_COLOR))
     p.end()
-    _pick_cursor = QtGui.QCursor(pm, c, c)
+    _pick_cursor = QtGui.QCursor(pm, c, cy)
     return _pick_cursor
 
 
@@ -201,12 +204,12 @@ class CanvasMixin:
             Is the actually used Figure
         """
         self.canvas = FigureCanvas(fig)
-# Crosshair cursor in the picking modes, also on a new canvas (redraws
+# Picking cursor in the picking modes, also on a new canvas (redraws
 # during picking) and after matplotlib changed the cursor
         self.canvas.mpl_connect("motion_notify_event",
                                 lambda event: self.updatePickCursor())
 # matplotlib sets its own cursor through canvas.set_cursor (tool bar modes,
-# arrow again after each draw): put the crosshair back while picking
+# arrow again after each draw): put the picking cursor back
         mpl_set_cursor = self.canvas.set_cursor
 
         def set_cursor(cursor):
@@ -259,11 +262,11 @@ class CanvasMixin:
         return "pick" in str(getattr(main, "function", ""))
 
     def updatePickCursor(self):
-        """Crosshair on the seismogram while picking, normal cursor else."""
+        """Picking cursor on the seismogram while picking, normal one else."""
         canvas = getattr(self, "canvas", None)
         if canvas is None:
             return
-# The crosshair is the only bitmap cursor (matplotlib uses standard ones)
+# The picking cursor is the only bitmap cursor (matplotlib uses standard ones)
         shown = canvas.cursor().shape() == QtCore.Qt.BitmapCursor
         if self.isPickMode():
             if not shown:

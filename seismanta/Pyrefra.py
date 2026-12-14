@@ -392,6 +392,12 @@ class Main(QtWidgets.QWidget):
 # X toggles the display of trace numbers at the cursor position
                 elif event.key() == QtCore.Qt.Key_X:
                     self.window.toggleHover()
+# In manual picking, the left / right arrows choose the active (red) trace
+            elif self.function == "manual_pick":
+                if event.key() == QtCore.Qt.Key_Left:
+                    self.window.moveActiveTrace(-1)
+                elif event.key() == QtCore.Qt.Key_Right:
+                    self.window.moveActiveTrace(1)
 # in pickMove function, the keyboard arrows are checkes with possible SHFT
 # and CTRL
 # If Left arrow is pressed, choose next trace to the left

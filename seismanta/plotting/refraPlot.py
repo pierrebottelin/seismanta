@@ -187,9 +187,11 @@ class Window(CanvasMixin, ZoomMixin, RenderMixin, GatherMixin,
             + "right&left arrow: shift window right&left; "\
             + "X: show/hide trace numbers at cursor"
         self.pick_amp_text = "Automatic picking by amplitude analysis"
-        self.pick_manual_text = "Manual picking module: left click for pick, "\
-            + "second left click for uncertainty (double click: "\
-            + "2 samples uncertainty), central click to erase pick, "\
+        self.pick_manual_text = "Manual picking module: the red trace is "\
+            + "picked, Left/Right keys choose it; left click for pick "\
+            + "time, second left click for uncertainty (double click: "\
+            + "2 samples uncertainty), then the next trace away from the "\
+            + "shot is red; central click to erase the pick of the red trace, "\
             + "right click to finish; "\
             + "SHFT+left click: accept picks along green line; "\
             + "blue dashed line: air-wave arrivals; "\

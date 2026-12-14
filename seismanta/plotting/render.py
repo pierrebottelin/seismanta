@@ -248,8 +248,12 @@ class RenderMixin:
 # Individual gain of every trace (Ctrl + mouse wheel on a trace), for the
 # gathers of the data window
             gains = np.ones(ntrace)
-            if x_pos is getattr(self, "x", None):
+            gather = x_pos is getattr(self, "x", None)
+            if gather:
                 gains = self.gatherGains(ntrace)
+# Line of every trace of the gather (index on the screen), so manual picking
+# can draw the active trace in red
+                self.trace_lines = {}
             black = getattr(self, "trace_style", TRACE_STYLE) == "black"
             for i in traces:
                 if np.isclose(dmax[i], 0.):
@@ -261,14 +265,16 @@ class RenderMixin:
                 x = np.clip(x, xmin, xmax)
                 if black:
                     color = "black"
-                    ax.plot(x, time[nt_min:nt_max], color=color,
-                            linewidth=BLACK_WIDTH)
+                    line, = ax.plot(x, time[nt_min:nt_max], color=color,
+                                    linewidth=BLACK_WIDTH)
                 else:
                     tab_col += 1
                     if tab_col > 9:
                         tab_col = 0
                     color = self.tab_colors[tab_col]
-                    ax.plot(x, time[nt_min:nt_max], c=color)
+                    line, = ax.plot(x, time[nt_min:nt_max], c=color)
+                if gather:
+                    self.trace_lines[int(i)] = line
                 self.line_colors.append(color)
                 if fill:
                     nulls = np.ones_like(t)*x_pos[i]
@@ -277,6 +283,9 @@ class RenderMixin:
                                          color=color, linewidth=0)
                     else:
                         ax.fill_betweenx(t, nulls, x, where=nulls <= x)
+# Manual picking: the active trace stays red after a new drawing (zoom...)
+            if gather and hasattr(self, "restoreActiveTrace"):
+                self.restoreActiveTrace()
 # Little white space: x limits just outside the outer traces, y limits at the
 # first and last plotted samples
             ax.set_xlim(xmin, xmax)
