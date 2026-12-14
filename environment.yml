@@ -1,0 +1,33 @@
+# seismanta_env — tested on Windows 11 (2026-12-14): python 3.11, pygimli 1.5.5, pgcore 1.5.0,
+# numpy 1.26, PyQt5 5.15, obspy 1.5.
+#
+# Install (see README.md):
+#   conda env create -f environment.yml
+#   conda install -n seismanta_env -c gimli -c conda-forge --no-deps "pygimli>=1.5.4,<1.6"
+#   conda activate seismanta_env
+#   pip install -e . --no-deps
+#
+# Why pygimli is installed separately with --no-deps:
+#   its full dependency tree pulls pyvista -> VTK -> GTK libraries (3D viewing only, unused here).
+#   On Windows this fails: (1) VTK >= 9.5 ships a header path > 260 chars (long paths are disabled
+#   by default and need admin rights to enable); (2) the gdk-pixbuf post-link script crashes.
+#
+# Always ACTIVATE the env before running (conda activate / conda run). Calling
+# envs\seismanta_env\python.exe directly on Windows loads the wrong DLLs and matplotlib crashes.
+name: seismanta_env
+channels:
+  - gimli
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pgcore>=1.5,<1.6
+  - numpy<2
+  - scipy
+  - matplotlib>3.6
+  - pyqt=5.15          # PyQt5
+  - obspy
+  - scikit-learn
+  - statsmodels
+  - colorcet
+  - setuptools<81
+  - pytest
