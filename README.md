@@ -5,6 +5,18 @@
 SeisManta: treatment, interpretation (intercept times, plus-minus) and tomography of multishot
 refraction seismic data, for teaching and field work. Tested on Windows 11; it also runs on Linux.
 
+What you can do with SeisManta:
+
+- **Picking**: manual picking trace by trace (the active trace is red and only the left /
+  right arrows change it), automatic picking of every shot in one go with "to validate"
+  marks, progress of the picking per shot, t0 corrections from the picks.
+- **Layered medium**: intercept times and plus-minus (time terms) interpretation, in their
+  own windows.
+- **Tomography** (pyGIMLi): one window with the data, the inversion progress (chi², RMS,
+  RRMS and mean misfit at every iteration) and the model (final model faded by the ray
+  coverage, ray coverage, starting model, velocity colour scales to import and export).
+- **Teaching levels**: menu entries coloured by level (Licence 3, Master 1, Master 2).
+
 SeisManta is based on **PyRefra** by Hermann Zeyen (Université Paris-Saclay),
 <https://github.com/HZeyen/PyRefra> (see [Credits](#credits)).
 
@@ -83,10 +95,13 @@ git pull
 
 - [2_Data_preparation.md](./2_Data_preparation.md): file naming conventions and geometry files
   of your own data set.
-- [PyRefra_manual.pdf](./doc/PyRefra_manual.pdf): menu entries and options (PyRefra manual).
-- [PyRefra_guide.pdf](./doc/PyRefra_guide.pdf): how to work with the program, step by step.
-- [1_Installation.md](./1_Installation.md): the original PyRefra installation guide, for
-  reference only (SeisManta is installed as above).
+- The PyRefra documentation, still valid for the menu entries SeisManta inherited (the
+  SeisManta windows and menus have changed since):
+  [PyRefra_manual.pdf](./doc/PyRefra_manual.pdf) (menu entries and options) and
+  [PyRefra_guide.pdf](./doc/PyRefra_guide.pdf) (how to work with the program, step by step).
+- [1_Installation.md](./1_Installation.md) and [Linux_Installation.md](./Linux_Installation.md):
+  the original PyRefra installation guides, for reference only (SeisManta is installed as
+  above).
 
 ## Tests
 
@@ -114,8 +129,8 @@ The tomography is computed with [pyGIMLi](https://www.pygimli.org). Please also 
 > and inversion in geophysics. *Computers & Geosciences*, 109, 106-123.
 > doi:10.1016/j.cageo.2017.07.011
 
-The logos in `seismanta/resources` are the property of their owners (see
-`seismanta/resources/NOTICE.md`). Thanks to Manuel Zeyen for the PyRefra icon.
+The institution and pyGIMLi logos in `seismanta/resources` are the property of their owners
+(see `seismanta/resources/NOTICE.md`).
 
 ## License
 
