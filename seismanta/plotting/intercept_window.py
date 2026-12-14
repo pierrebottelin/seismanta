@@ -222,10 +222,17 @@ class InterceptTimesWindow(QtWidgets.QWidget):
     # relative heights of the panels above the section
     row_weights = (1.,)
 
-    def __init__(self, picks, dx=1., parent=None):
+    def __init__(self, picks, dx=1., parent=None, picks_source=None):
+        """
+        picks: picks by shot (intercept_times.shot_picks)
+        picks_source: function returning the actual picks (same format),
+            used by the button "Update picks" after picks have been changed
+            in the data window; None: no update
+        """
         super().__init__(parent)
         self.setWindowTitle(self.title)
         self.picks = picks
+        self.picks_source = picks_source
         self.tol = 0.25 * dx if dx and dx > 0 else 0.01
         self.shots = []
         self.branches = {}
@@ -279,6 +286,11 @@ class InterceptTimesWindow(QtWidgets.QWidget):
                     "{background-color: #555555;}")
             b.clicked.connect(lambda _, f=slot: f())
             buttons.addWidget(b)
+            if slot == self.update_picks:
+                b.setToolTip("Read the picks again, after picks have been "
+                             "changed in the data window (shot gathers). "
+                             "The shots and hodochrones are kept.")
+                b.setEnabled(self.picks_source is not None)
         side = QtWidgets.QVBoxLayout()
         side.addLayout(buttons)
         for w in self.extra_controls():
@@ -313,6 +325,7 @@ class InterceptTimesWindow(QtWidgets.QWidget):
 
     def button_list(self):
         return (("Choose shots...", self.choose_shots),
+                ("Update picks", self.update_picks),
                 ("Pick hodochrone...", self.ask_branch),
                 ("Save...", self.save))
 
@@ -340,6 +353,48 @@ class InterceptTimesWindow(QtWidgets.QWidget):
         self.styles = shot_styles(self.picks, self.shots, self.tol)
         self.colors = {n: s[0] for n, s in self.styles.items()}
         self.redraw(rescale=True)
+
+    def keep_shots_with_picks(self):
+        """After an update of the picks: shots without picks are removed."""
+        self.shots = [n for n in self.shots if n in self.picks]
+        self.styles = shot_styles(self.picks, self.shots, self.tol)
+        self.colors = {n: s[0] for n, s in self.styles.items()}
+
+    def update_picks(self):
+        """
+        Read the picks again (changed in the data window): the chosen shots,
+        the hodochrones and the zoom are kept, the misfits are recomputed.
+        """
+        if self.picks_source is None:
+            return
+        new = self.picks_source()
+        if not new:
+            self.message = "Update: no measured picks any more."
+            self.update_status()
+            return
+        if self.current is not None and self.current.shot not in new:
+            self.cancel_branch()
+        n_old = sum(len(p["t"]) for p in self.picks.values())
+        changed = 0
+        for n, p in new.items():
+            old = self.picks.get(n)
+            if old is None or len(old["t"]) != len(p["t"]):
+                changed += len(p["t"]) if old is None else abs(
+                    len(p["t"])-len(old["t"])) or 1
+            else:
+                changed += int(np.sum(~np.isclose(old["t"], p["t"])
+                                      | ~np.isclose(old["rec_x"],
+                                                    p["rec_x"])))
+        self.picks = new
+        lost = [n for n in self.shots if n not in new]
+        self.keep_shots_with_picks()
+        n_new = sum(len(p["t"]) for p in new.values())
+        self.message = (f"Picks updated: {n_new} picks (before: {n_old}), "
+                        f"{changed} changed.")
+        if lost:
+            self.message += (" Shots without picks removed: "
+                             + ", ".join(str(n+1) for n in lost) + ".")
+        self.redraw()
 
     def pick_style(self, ns):
         """Marker keywords of the picks of shot ns."""

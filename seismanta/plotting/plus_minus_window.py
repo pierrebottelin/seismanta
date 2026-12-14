@@ -184,8 +184,9 @@ class PlusMinusWindow(InterceptTimesWindow):
     row_weights = (1.6, 1.)
     complete = False
 
-    def __init__(self, picks, dx=1., branches=None, parent=None):
-        super().__init__(picks, dx, parent)
+    def __init__(self, picks, dx=1., branches=None, parent=None,
+                 picks_source=None):
+        super().__init__(picks, dx, parent, picks_source)
         self.imported = branches or {}
         self.chosen = {}
         self.result = None
@@ -202,6 +203,7 @@ class PlusMinusWindow(InterceptTimesWindow):
 
     def button_list(self):
         return (("Choose shots...", self.choose_pair),
+                ("Update picks", self.update_picks),
                 ("Draw hodochrone of A...", lambda: self.draw_pair_branch(0),
                  ROLE_COLORS["A"]),
                 ("Draw hodochrone of B...", lambda: self.draw_pair_branch(1),
@@ -256,6 +258,14 @@ class PlusMinusWindow(InterceptTimesWindow):
                        for r, s in self.roles()}
         self.colors = {s: st[0] for s, st in self.styles.items()}
         self.redraw(rescale=True)
+
+    def keep_shots_with_picks(self):
+        """After an update of the picks: roles without picks are removed."""
+        self.chosen = {r: s for r, s in self.chosen.items() if s in self.picks}
+        self.shots = [s for _, s in self.roles()]
+        self.styles = {s: (ROLE_COLORS[r], *SHOT_MARKERS[ROLE_KINDS[r]])
+                       for r, s in self.roles()}
+        self.colors = {s: st[0] for s, st in self.styles.items()}
 
     def draw_shot_legend(self, ax):
         """Legend by role instead (draw_picks)."""
