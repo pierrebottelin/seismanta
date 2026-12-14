@@ -37,7 +37,7 @@ from ..plotting.intercept_window import InterceptTimesWindow
 from ..plotting.plus_minus_window import PlusMinusWindow
 from ..plotting.refraPlot import newWindow
 from ..plotting.band_select import select_band
-from ..plotting.inversion_results import (InversionProgress,
+from ..plotting.inversion_results import (InversionData,
                                           InversionResult,
                                           InversionResultsWindow)
 from matplotlib.figure import Figure
@@ -86,7 +86,7 @@ class Utilities:
         inversion
             vel_scale
         invCol
-        prepare_FWI
+        prepareSOFI2D
         prepareShaVi
         atten_amp
         pseudo
@@ -2610,8 +2610,25 @@ class Utilities:
                                for line in self.constraint_lines}:
                     self.mgr.inv.setInterfaceConstraint(
                         marker, self.interface_weight)
-# Progress window: iteration number and chi2 after every iteration
-            progress = InversionProgress(self.maxiter)
+# Tomography window, opened now: Data (the picks), Inversion progress (chi2
+# after every iteration, drawn live), Model (greyed until the end)
+            if self.w_tomo is not None:
+                self.w_tomo.close()
+            self.w_tomo = InversionResultsWindow(
+                data=InversionData(
+                    shot_x=self.sx, rec_x=self.gx,
+                    t_obs=np.asarray(self.scheme("t"))*1000.,
+                    title=self.main.title,
+                    shot_nr=_point_numbers(self.sx, self.geom.sht_dict),
+                    rec_nr=_point_numbers(self.gx, self.geom.rec_dict)),
+                max_iter=self.maxiter,
+                fwi={"SOFI2D": self.prepareSOFI2D,
+                     "ShaVi": self.prepareShaVi})
+            self.w_tomo.showMaximized()
+            self.w_tomo.message("Building the mesh and the starting model, "
+                                "first forward calculation...")
+            self.w_tomo.show_step(1)
+            progress = self.w_tomo
             self.mgr.inv.setPostStep(progress.step)
 # Do tomography inversion. If maxiter == 0, stop iterationautomatically if
 # chi2<1 of if error does not decrease by more than 1% (dPhi=0.01) if
@@ -2633,7 +2650,7 @@ class Utilities:
                 self.mgr.invert(self.scheme, **kwargs)
             finally:
                 self.mgr.inv.setPostStep(None)
-                progress.close()
+                progress.inversion_done()
 # pass starting model from slowness to velocity
             self.startModel = 1./self.mgr.fop.startModel()
 # get final model
@@ -2912,10 +2929,15 @@ class Utilities:
             smooth_rays_fn=partial(smooth_ray_paths, pg.Mesh(mesh),
                                    np.array(self.endModel_all),
                                    pg.DataContainer(self.mgr.fop.data)))
-        if self.w_tomo is not None:
-            self.w_tomo.close()
-        self.w_tomo = InversionResultsWindow(result)
-        self.w_tomo.showMaximized()
+# Same window as during the inversion (new one if it has been closed)
+        if self.w_tomo is None or not self.w_tomo.isVisible():
+            if self.w_tomo is not None:
+                self.w_tomo.close()
+            self.w_tomo = InversionResultsWindow(
+                result=result, fwi={"SOFI2D": self.prepareSOFI2D,
+                                    "ShaVi": self.prepareShaVi})
+            self.w_tomo.showMaximized()
+        self.w_tomo.set_result(result, save_dir=self.p_aim)
         QtWidgets.QApplication.processEvents()
         print("Results plotted")
 
@@ -2932,9 +2954,8 @@ class Utilities:
                              + f"{self.mesh_coor[i,1]:0.3f} "
                              + f"{e:0.0f}\n")
             self.window.Change_colors.setEnabled(True)
-# Interpolate model on regular quadratic grid for use with Sofi2D
-
-            self.prepare_FWI()
+# The model for full-waveform inversion (SOFI2D, ShaVi) is written from the
+# menu File of the tomography window
 # Move all files from folder TravelTimeManager to its base folder, the name of
 # which is date-hour in the format YYYYMMDD-hh.mm
 # Then delete folder TravelTimeManager
@@ -2985,27 +3006,6 @@ class Utilities:
         """
         self.main.function = "main"
         self.inversion(code=67)
-
-    def prepare_FWI(self):
-        """
-        Choice of output format for different Full-waveform inversions (FWI)
-
-        Returns
-        -------
-        None.
-
-        """
-        res, okBut = self.main.dialog(
-            ["Save model for FWI inversion with:",
-             ["SOFI2D", "ShaVi", "None"]],
-            ["l", "r"], [None, 2], "Choose FWI format")
-        if not okBut or int(res[1]) == 2:
-            print("\nNo FWI output written\n")
-            return
-        elif int(res[1]) == 0:
-            self.prepareSofi2D()
-        else:
-            self.prepareShaVi()
 
     def prepareSOFI2D(self):
         """

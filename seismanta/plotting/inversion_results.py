@@ -1,27 +1,36 @@
 # -*- coding: utf-8 -*-
 """
-Window showing the results of a tomographic inversion in three tabs:
+Tomography window, opened when the inversion starts. Left column (as in
+geoelec-ert), each step greyed until it is available:
 
-    Model     starting model, final model and ray coverage, one above the
-              other. Rays and mesh cells can be shown or hidden, and the final
-              model can be shaded where the coverage is below a cut-off value
-              chosen with a slider. Misfit statistics are shown as a legend.
+    Data      observed travel times per shot; after the inversion also the
+              calculated times, misfit matrix (shot position vs receiver
+              position) and mean misfit per shot and per receiver.
     Inversion progress
-              data misfit chi2 for every iteration, with explanation.
-    Data      observed and calculated travel times per shot, misfit matrix
-              (shot position vs receiver position) and mean misfit per shot
-              and per receiver.
+              data misfit chi2 after every iteration, drawn live while the
+              inversion runs, on coloured zones (good fit, under-fitting,
+              over-fitting, data not explained).
+    Model     three tabs at the same scale: final model (rays, mesh cells,
+              faded where the coverage is below a cut-off chosen with a
+              slider, misfit statistics as a legend), ray coverage, starting
+              model. Available at the end of the inversion.
+
+Menu File: save the figures (into the folder of the results), save the model
+for full-waveform inversion (SOFI2D, ShaVi).
 
 The window does not do any calculation on the inversion itself: everything
-is passed in an InversionResult object built by Utilities.inversion.
+is passed in an InversionData (picks, at the start) and an InversionResult
+object (at the end) built by Utilities.inversion.
 
 Contains the following Classes:
     InversionResult
+    InversionData
     InversionResultsWindow
 Contains the following functions:
     misfit_statistics
     coverage_alpha
     add_crosses
+    chi2_bands
 """
 
 from dataclasses import dataclass, field
@@ -177,163 +186,331 @@ def draw_constraint_lines(ax, lines):
                                     pad=0.5))
 
 
-class InversionProgress:
+# chi2 quality (as in geoelec-ert): < 0.8 over-fitting (the noise is fitted),
+# 0.8 - 1.5 good, 1.5 - 10 under-fitting, > 10 the model does not explain the
+# data
+CHI2_GOOD = (0.8, 1.5)
+CHI2_BAD = 10.
+CHI2_GREEN, CHI2_ORANGE, CHI2_RED = "#2e8b3d", "#d9822b", "#c0392b"
+ACCENT = SERIES_COLORS[0]
+TODO, DONE, RUN = "○", "✔", "⧗"
+# Steps of the left column: (name, help text)
+STEPS = [
+    ("Data", "Measured travel times (picks) of every shot. After the "
+     "inversion: calculated times, misfit of every pick and mean misfit per "
+     "shot and receiver. Click a curve to highlight its shot."),
+    ("Inversion progress", "Data misfit chi² after each iteration. The "
+     "coloured zones tell whether the fit is reasonable (green), too poor "
+     "(orange, red) or too good (orange, below 0.8: the noise is fitted)."),
+    ("Model", "Final velocity model, ray coverage and starting model, in "
+     "tabs at the same scale (zoom in one tab, the others follow). The "
+     "final model is faded where the rays hardly pass."),
+]
+MODEL_TABS = ["Model", "Ray coverage", "Starting model"]
+MODEL_FILES = ["model", "coverage", "start_model"]
+
+
+@dataclass
+class InversionData:
+    """Picks shown in the Data step, before the inversion result exists."""
+    shot_x: Any                 # shot position of every pick [m]
+    rec_x: Any                  # receiver position of every pick [m]
+    t_obs: Any                  # measured travel times [ms]
+    title: str = ""
+    shot_nr: Any = None
+    rec_nr: Any = None
+
+
+def data_of(result):
+    """InversionData of an InversionResult."""
+    return InversionData(shot_x=result.shot_x, rec_x=result.rec_x,
+                         t_obs=result.t_obs, title=result.title,
+                         shot_nr=result.shot_nr, rec_nr=result.rec_nr)
+
+
+def chi2_style(chi2):
     """
-    Small window shown during the inversion: iteration number, data misfit
-    chi2 of each iteration and a progress bar.
-
-    The bar shows the fraction of the maximum number of iterations if one is
-    given, otherwise how far chi2 has come down from its starting value
-    towards the target chi2 = 1 (on a logarithmic scale).
-
-    Usage: progress = InversionProgress(max_iter); then
-    mgr.inv.setPostStep(progress.step) before mgr.invert(...);
-    progress.message("...") for other phases; progress.close() at the end.
+    Text properties for a chi2 value: plain black when 0.8 - 1.5, bold
+    orange below 0.8 or 1.5 - 10, bold red above 10.
     """
+    if not np.isfinite(chi2) or CHI2_GOOD[0] <= chi2 <= CHI2_GOOD[1]:
+        return {"color": "black", "fontweight": "normal"}
+    if chi2 > CHI2_BAD:
+        return {"color": CHI2_RED, "fontweight": "bold"}
+    return {"color": CHI2_ORANGE, "fontweight": "bold"}
 
-    def __init__(self, max_iter=0, parent=None):
-        self.max_iter = int(max_iter) if max_iter and max_iter < 1000 else 0
-        self.chi2_0 = None
-        self.history = []
-        self.dialog = QtWidgets.QProgressDialog(parent)
-        self.dialog.setWindowTitle("Tomography inversion")
-        self.dialog.setCancelButton(None)
-        self.dialog.setMinimumDuration(0)
-        self.dialog.setAutoClose(False)
-        self.dialog.setAutoReset(False)
-        self.dialog.setMinimumWidth(520)
-        self.dialog.setRange(0, 1000)
-        self.dialog.setValue(0)
-        self.message("Building the mesh and the starting model, first "
-                     "forward calculation...")
-        self.dialog.show()
-        self._refresh()
 
-    @staticmethod
-    def _refresh():
-        QtWidgets.QApplication.processEvents()
+def chi2_html(chi2):
+    """chi² = value, as Qt rich text in the colours of chi2_style()."""
+    st = chi2_style(chi2)
+    txt = f"chi² = {chi2:.2f}"
+    if st["fontweight"] != "bold":
+        return txt
+    return f"<b><span style='color:{st['color']}'>{txt}</span></b>"
 
-    def message(self, text):
-        """Show a text without changing the progress bar."""
-        self.dialog.setLabelText(text)
-        self._refresh()
 
-    def step(self, iteration, inv):
-        """Post-step function of the pyGIMLi inversion."""
-        try:
-            chi2 = float(inv.chi2())
-        except Exception:
-            chi2 = np.nan
-        if iteration == 0 or self.chi2_0 is None:
-            self.chi2_0 = chi2
-            self.history = []
-            text = (f"Starting model: chi² = {chi2:.2f}\n"
-                    "Iteration 1 running...")
-        else:
-            self.history.append(chi2)
-            last = ", ".join(f"{c:.2f}" for c in self.history[-6:])
-            if len(self.history) > 6:
-                last = "..., "+last
-            of = f" of {self.max_iter}" if self.max_iter else ""
-            if chi2 <= 1. or (self.max_iter and iteration >= self.max_iter):
-                nxt = "Finished: calculating rays, preparing the plots..."
-            else:
-                nxt = (f"Iteration {iteration+1} running (unless the misfit "
-                       "does not decrease any more)...")
-            text = (f"Iteration {iteration}{of} done: chi² = {chi2:.2f}"
-                    f"  (target: 1)\nchi² per iteration: {last}\n"
-                    f"Starting model: chi² = {self.chi2_0:.2f}.\n{nxt}")
-        self.dialog.setLabelText(text)
-        self.dialog.setValue(int(round(1000*self._fraction(iteration,
-                                                            chi2))))
-        self._refresh()
+def styled_title(ax, lines, fontsize=10):
+    """
+    Axes title of several lines, each a str or a list of (text, textprops)
+    segments (so that one word can be bold / coloured).
+    """
+    from matplotlib.offsetbox import (AnchoredOffsetbox, HPacker, TextArea,
+                                      VPacker)
+    rows = []
+    for line in lines:
+        segs = [(line, {})] if isinstance(line, str) else line
+        rows.append(HPacker(children=[
+            TextArea(t, textprops={"fontsize": fontsize, **p})
+            for t, p in segs if t], align="baseline", pad=0, sep=0))
+    box = AnchoredOffsetbox(loc="lower center",
+                            child=VPacker(children=rows, align="center",
+                                          pad=0, sep=3),
+                            pad=0., frameon=False,
+                            bbox_to_anchor=(0.5, 1.02),
+                            bbox_transform=ax.transAxes, borderpad=0.)
+    ax.add_artist(box)
 
-    def _fraction(self, iteration, chi2):
-        if self.max_iter:
-            frac = iteration/self.max_iter
-        else:
-            frac = 0.
-        c0 = self.chi2_0
-        if c0 is not None and np.isfinite(chi2) and c0 > 1. and chi2 > 0:
-            frac = max(frac, np.log(c0/chi2)/np.log(c0))
-        return float(np.clip(frac, 0., 1.))
 
-    def close(self):
-        self.dialog.setValue(1000)
-        self.dialog.close()
-        self._refresh()
+def chi2_bands(ax):
+    """
+    Coloured chi2 zones (log axis): orange < 0.8 over-fitting, green 0.8 -
+    1.5, orange 1.5 - 10 under-fitting, red > 10. Call after plotting (uses
+    the limits).
+    """
+    lo, hi = ax.get_ylim()
+    lo, hi = min(lo, 0.5), max(hi, 20.)
+    zones = [(lo, CHI2_GOOD[0], CHI2_ORANGE, 0.16, "over-fitting"),
+             (CHI2_GOOD[0], CHI2_GOOD[1], CHI2_GREEN, 0.22, None),
+             (CHI2_GOOD[1], CHI2_BAD, CHI2_ORANGE, 0.16, "under-fitting"),
+             (CHI2_BAD, hi, CHI2_RED, 0.22, None)]
+    for a, b, c, alpha, name in zones:
+        ax.axhspan(a, b, color=c, alpha=alpha, lw=0, zorder=0)
+        if name:
+            y = np.sqrt(a*b) if name == "under-fitting" else \
+                np.sqrt(CHI2_GOOD[0]*max(lo, 0.3))
+            ax.text(0.99, y, name, transform=ax.get_yaxis_transform(),
+                    ha="right", va="center", color=CHI2_ORANGE,
+                    fontweight="bold", fontsize=9, zorder=1)
+    ax.text(0.01, np.sqrt(CHI2_GOOD[0]*CHI2_GOOD[1]),
+            "reasonable fit of the picks, within their uncertainties",
+            transform=ax.get_yaxis_transform(), ha="left", va="center",
+            color=CHI2_GREEN, fontweight="bold", fontsize=9, zorder=1,
+            bbox=dict(boxstyle="square,pad=0.15", fc="#d4e9d6", ec="none",
+                      alpha=0.85))
+    ax.text(0.99, np.sqrt(CHI2_BAD*min(hi, 100.)), "data not explained",
+            transform=ax.get_yaxis_transform(), ha="right", va="center",
+            color=CHI2_RED, fontweight="bold", fontsize=9, zorder=1)
+    ax.set_ylim(lo, hi)
 
 
 class _Page(QtWidgets.QWidget):
-    """Tab page with a matplotlib figure, its toolbar and optional controls."""
+    """Page with a matplotlib figure, its toolbar and an optional top bar."""
 
-    def __init__(self, controls=None):
+    def __init__(self, top=None):
         super().__init__()
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(2, 2, 2, 2)
         layout.setSpacing(2)
-        if controls is not None:
-            layout.addLayout(controls)
+        if top is not None:
+            layout.addWidget(top)
         self.fig = Figure()
         self.canvas = FigureCanvas(self.fig)
         layout.addWidget(self.canvas, stretch=1)
         layout.addWidget(NavigationToolbar(self.canvas, self))
 
 
-class InversionResultsWindow(QtWidgets.QWidget):
-    """Results of the tomography in three tabs (see module docstring)."""
+class InversionResultsWindow(QtWidgets.QMainWindow):
+    """
+    Tomography window, opened when the inversion starts.
 
-    def __init__(self, result):
+    Left column (as in geoelec-ert): the steps Data, Inversion progress and
+    Model, with their status; Model is greyed until the inversion has
+    finished. Below them the help and the controls of the current step.
+    Right: the figure of the step. Menu File: save the figures, save the
+    model for full-waveform inversion.
+
+    While the inversion runs, step() is the post-step function of pyGIMLi
+    and message() shows the other phases. set_result() gives the result.
+    """
+
+    def __init__(self, data=None, result=None, max_iter=0, fwi=None,
+                 save_dir=""):
+        """
+        data: InversionData (picks); taken from result if None
+        result: InversionResult, if the inversion is already done
+        max_iter: maximum number of iterations (0: automatic stop)
+        fwi: dict format name -> function writing the model for a full-
+             waveform inversion program (menu File)
+        save_dir: folder of the results (figures)
+        """
         super().__init__()
-        self.res = result
-        self.setWindowTitle("Tomography results")
-        self.resize(1600, 1000)
-        layout = QtWidgets.QVBoxLayout(self)
-        layout.setContentsMargins(2, 2, 2, 2)
-        self.tabs = QtWidgets.QTabWidget()
-        layout.addWidget(self.tabs)
-
-        diff = np.asarray(result.t_calc)-np.asarray(result.t_obs)
-        self.diff = diff
-        self.stats = misfit_statistics(result.t_obs, result.t_calc)
-        self.cell_area = np.array([polygon_area(c) for c in result.cells])
+        self.data = data if data is not None else data_of(result)
+        self.res = None
+        self.max_iter = int(max_iter) if max_iter and max_iter < 1000 else 0
+        self.fwi = fwi or {}
+        self.save_dir = save_dir
+        self.chi2_0 = None
+        self.history = []
+        self.running = False
+        self.diff = None
         self.density = True
-        self._set_coverage()
-
-        self.model_page = _Page(self._model_controls())
-        self.tabs.addTab(self.model_page, "Model")
-        self.progress_page = _Page()
-        self.tabs.addTab(self.progress_page, "Inversion progress")
-        self.data_page = _Page()
-        self.tabs.addTab(self.data_page, "Data (observed and calculated)")
-
-        self.draw_model_page()
-        self.draw_progress_page()
+        self.setWindowTitle("Tomography")
+        self.resize(1600, 1000)
+        self._build_menu()
+        self._build_central()
         self.draw_data_page()
+        self.draw_progress_page()
+        self._set_step_status()
+        self.show_step(0)
+        if result is not None:
+            self.set_result(result)
 
-# ------------------------------------------------------------------ model
-    def _model_controls(self):
-        row = QtWidgets.QHBoxLayout()
+# ----------------------------------------------------------------- layout
+    def _build_menu(self):
+        menu = self.menuBar().addMenu("&File")
+        self.act_save = menu.addAction("&Save figures (PNG)",
+                                       self.save_figures_here)
+        self.act_save.setShortcut("Ctrl+S")
+        self.act_save.setToolTip("Figures of the three steps into the "
+                                 "folder of the results")
+        sub = menu.addMenu("Save model for full-waveform inversion")
+        self.fwi_actions = []
+        for name, fun in self.fwi.items():
+            act = sub.addAction(f"{name}...", fun)
+            self.fwi_actions.append(act)
+        sub.setEnabled(bool(self.fwi))
+        self.fwi_menu = sub
+        menu.addSeparator()
+        menu.addAction("&Close", self.close).setShortcut("Ctrl+W")
+        for act in [self.act_save] + self.fwi_actions:
+            act.setEnabled(False)
+
+    def _build_central(self):
+        split = QtWidgets.QSplitter()
+        left = QtWidgets.QWidget()
+        ll = QtWidgets.QVBoxLayout(left)
+        ll.addWidget(QtWidgets.QLabel("<b>Tomography</b>"))
+        self.steps = QtWidgets.QListWidget()
+        for name, _ in STEPS:
+            self.steps.addItem(name)
+        font = self.steps.font()
+        font.setPointSizeF(font.pointSizeF()*1.15)
+        self.steps.setFont(font)
+        self.steps.setFixedHeight(self.steps.sizeHintForRow(0)*len(STEPS)
+                                  + 2*self.steps.frameWidth()+6)
+        self.steps.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.steps.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.steps.setStyleSheet(
+            f"QListWidget::item {{ padding: 4px; }}"
+            f"QListWidget::item:selected {{ background: {ACCENT}; "
+            "color: white; }")
+        self.steps.currentRowChanged.connect(self.show_step)
+        ll.addWidget(self.steps)
+        self.side = QtWidgets.QStackedWidget()
+        self.side.addWidget(self._side_page(STEPS[0][1]))
+        self.side.addWidget(self._progress_side())
+        self.side.addWidget(self._model_side())
+        ll.addWidget(self.side, stretch=1)
+        left.setMinimumWidth(300)
+        left.setMaximumWidth(380)
+        split.addWidget(left)
+
+        self.pages = QtWidgets.QStackedWidget()
+        self.data_page = _Page()
+        self.progress_page = _Page()
+        self.model_tabs = QtWidgets.QTabBar()
+        for name in MODEL_TABS:
+            self.model_tabs.addTab(name)
+        self.model_tabs.setExpanding(False)
+        self.model_tabs.setDrawBase(False)
+        self.model_tabs.currentChanged.connect(self.show_model_tab)
+        self.model_page = _Page(self.model_tabs)
+        for page in (self.data_page, self.progress_page, self.model_page):
+            self.pages.addWidget(page)
+        split.addWidget(self.pages)
+        split.setStretchFactor(1, 4)
+        self.setCentralWidget(split)
+        self.statusBar()
+
+    @staticmethod
+    def _hint(text):
+        label = QtWidgets.QLabel(text)
+        label.setWordWrap(True)
+        label.setAlignment(QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
+        label.setStyleSheet("color: #333333;")
+        return label
+
+    def _side_page(self, text):
+        w = QtWidgets.QWidget()
+        lay = QtWidgets.QVBoxLayout(w)
+        lay.setContentsMargins(0, 6, 0, 0)
+        lay.addWidget(self._hint(text))
+        lay.addStretch(1)
+        return w
+
+    def _progress_side(self):
+        w = QtWidgets.QWidget()
+        lay = QtWidgets.QVBoxLayout(w)
+        lay.setContentsMargins(0, 6, 0, 0)
+        lay.addWidget(self._hint(STEPS[1][1]))
+        self.prog_bar = QtWidgets.QProgressBar()
+        self.prog_bar.setRange(0, 1000)
+        self.prog_bar.setTextVisible(False)
+        lay.addWidget(self.prog_bar)
+        self.prog_label = self._hint("")
+        self.prog_label.setTextFormat(QtCore.Qt.RichText)
+        lay.addWidget(self.prog_label)
+        self.chi2_help = self._hint(
+            "<b>chi²</b> (chi-square) is the mean of the squared misfits "
+            "weighted by the pick uncertainties: "
+            "chi² = 1/N Σ ((t<sub>calc</sub> − t<sub>obs</sub>)/σ)².<br>"
+            "<b>chi² ≈ 1</b>: the model explains the picks within their "
+            "uncertainties.<br><b>chi² ≫ 1</b>: data not fitted (more "
+            "iterations, less smoothing, or picking errors).<br>"
+            "<b>chi² ≪ 1</b>: over-fitting (uncertainties too large, the "
+            "model may contain artefacts).")
+        self.chi2_help.setTextFormat(QtCore.Qt.RichText)
+        lay.addWidget(self.chi2_help)
+        self.smooth_label = self._hint("")
+        lay.addWidget(self.smooth_label)
+        lay.addStretch(1)
+        return w
+
+    def _model_side(self):
+        w = QtWidgets.QWidget()
+        lay = QtWidgets.QVBoxLayout(w)
+        lay.setContentsMargins(0, 6, 0, 0)
+        lay.addWidget(self._hint(STEPS[2][1]))
+        box = QtWidgets.QGroupBox("Display")
+        bl = QtWidgets.QVBoxLayout(box)
         self.cb_rays = QtWidgets.QCheckBox("Rays")
-        self.cb_rays.setChecked(self.res.show_rays)
         self.cb_smooth = QtWidgets.QCheckBox("smooth rays")
         self.cb_smooth.setToolTip(
             "Rays traced again in the final model interpolated linearly "
             "between cell centres (fine mesh): they bend continuously "
             "instead of at the cell edges.\nDisplay only: travel times, "
             "coverage and inversion are those of the pyGIMLi rays.")
-        self.cb_smooth.setEnabled(self.res.smooth_rays_fn is not None)
         self.smooth_rays = None
         self.cb_mesh = QtWidgets.QCheckBox("Mesh cells")
-        self.cb_mesh.setChecked(self.res.show_mesh)
-        self.cb_true = QtWidgets.QCheckBox("true scale")
+        self.cb_true = QtWidgets.QCheckBox("True scale")
         self.cb_true.setToolTip("Same scale for distance and depth (no "
                                 "vertical exaggeration)")
         self.cb_true.setChecked(True)
-        self.cb_shade = QtWidgets.QCheckBox("Shade by coverage")
+        rays = QtWidgets.QHBoxLayout()
+        rays.addWidget(self.cb_rays)
+        rays.addWidget(self.cb_smooth)
+        rays.addStretch(1)
+        bl.addLayout(rays)
+        for cb in (self.cb_mesh, self.cb_true):
+            bl.addWidget(cb)
+        lay.addWidget(box)
+        box = QtWidgets.QGroupBox("Coverage")
+        bl = QtWidgets.QVBoxLayout(box)
+        self.cb_shade = QtWidgets.QCheckBox("Fade the model by coverage")
         self.cb_shade.setToolTip("Final model faded where the coverage is "
                                  "below the cut-off")
         self.cb_shade.setChecked(True)
+        bl.addWidget(self.cb_shade)
         self.cov_kind = QtWidgets.QComboBox()
         self.cov_kind.addItems(["per m² of cell", "per cell"])
         self.cov_kind.setToolTip(
@@ -341,27 +518,15 @@ class InversionResultsWindow(QtWidgets.QWidget):
             "per m²: summed length of the rays in the cell divided by its "
             "area [m/m²]; small cells near the surface are not penalized.\n"
             "per cell: summed length of the rays in the cell [m].")
+        bl.addWidget(self.cov_kind)
+        bl.addWidget(QtWidgets.QLabel("Cut-off:"))
         self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.slider.setRange(0, 200)
-        self.slider.setMinimumWidth(250)
-        self.cut_label = QtWidgets.QLabel()
-        self.cov_kind.setSizeAdjustPolicy(
-            QtWidgets.QComboBox.AdjustToContents)
-        self.cov_kind.setSizePolicy(QtWidgets.QSizePolicy.Fixed,
-                                    QtWidgets.QSizePolicy.Fixed)
-        self.slider.setMaximumWidth(400)
-        self.cut_label.setSizePolicy(QtWidgets.QSizePolicy.Ignored,
-                                     QtWidgets.QSizePolicy.Preferred)
-        self.cut_label.setMinimumWidth(10)
-        for w in (self.cb_rays, self.cb_smooth, self.cb_mesh, self.cb_true,
-                  self.cb_shade):
-            row.addWidget(w)
-        row.addWidget(QtWidgets.QLabel("   Coverage:"))
-        row.addWidget(self.cov_kind)
-        row.addWidget(QtWidgets.QLabel(" cut-off:"))
-        row.addWidget(self.slider)
-        row.addWidget(self.cut_label, stretch=1)
-        self._default_cut()
+        bl.addWidget(self.slider)
+        self.cut_label = self._hint("")
+        bl.addWidget(self.cut_label)
+        lay.addWidget(box)
+        lay.addStretch(1)
         self.cb_rays.toggled.connect(self.update_model_page)
         self.cb_smooth.toggled.connect(self.update_model_page)
         self.cb_mesh.toggled.connect(self.update_model_page)
@@ -369,8 +534,179 @@ class InversionResultsWindow(QtWidgets.QWidget):
         self.cb_true.toggled.connect(self._model_resize_draw)
         self.cov_kind.currentIndexChanged.connect(self._change_coverage)
         self.slider.valueChanged.connect(self.update_model_page)
-        return row
+        return w
 
+# ------------------------------------------------------------------ steps
+    def step_open(self, i):
+        """Model only when the inversion has finished."""
+        return i < 2 or (self.res is not None and not self.running)
+
+    def _set_step_status(self):
+        done = self.res is not None and not self.running
+        status = [DONE, RUN if self.running else (DONE if done else TODO),
+                  DONE if done else TODO]
+        for i, (name, _) in enumerate(STEPS):
+            item = self.steps.item(i)
+            item.setText(f"{status[i]}  {name}")
+            flags = item.flags() | QtCore.Qt.ItemIsEnabled | \
+                QtCore.Qt.ItemIsSelectable
+            item.setFlags(flags if self.step_open(i) else
+                          flags & ~(QtCore.Qt.ItemIsEnabled
+                                    | QtCore.Qt.ItemIsSelectable))
+            item.setToolTip("" if self.step_open(i) else
+                            "Available at the end of the inversion")
+
+    def show_step(self, i):
+        """Show step i (0 Data, 1 Inversion progress, 2 Model)."""
+        if i < 0:
+            return
+        if not self.step_open(i):
+            self.steps.blockSignals(True)
+            self.steps.setCurrentRow(self.pages.currentIndex())
+            self.steps.blockSignals(False)
+            self.statusBar().showMessage(
+                "The model is available at the end of the inversion", 4000)
+            return
+        if self.steps.currentRow() != i:
+            self.steps.setCurrentRow(i)
+            return
+        self.pages.setCurrentIndex(i)
+        self.side.setCurrentIndex(i)
+
+# --------------------------------------------------------------- progress
+    @staticmethod
+    def _refresh():
+        QtWidgets.QApplication.processEvents()
+
+    def message(self, text):
+        """Phase of the inversion (status bar and left column)."""
+        self.running = True
+        self._set_step_status()
+        self.prog_label.setText(text)
+        self.statusBar().showMessage(text)
+        self._refresh()
+
+    def step(self, iteration, inv):
+        """Post-step function of the pyGIMLi inversion."""
+        if not self.running:
+            self.running = True
+            self._set_step_status()
+            self.show_step(1)
+        try:
+            chi2 = float(inv.chi2())
+        except Exception:
+            chi2 = np.nan
+        if iteration == 0 or self.chi2_0 is None:
+            self.chi2_0 = chi2
+            self.history = [chi2]
+            text = (f"Starting model: {chi2_html(chi2)}<br>"
+                    "Iteration 1 running...")
+        else:
+            self.history.append(chi2)
+            of = f" of {self.max_iter}" if self.max_iter else ""
+            if chi2 <= 1. or (self.max_iter and iteration >= self.max_iter):
+                nxt = "Finished: calculating rays, preparing the plots..."
+            else:
+                nxt = (f"Iteration {iteration+1} running (unless the misfit "
+                       "does not decrease any more)...")
+            text = (f"Iteration {iteration}{of} done: {chi2_html(chi2)} "
+                    f"(target: 1)<br>Starting model: chi² = "
+                    f"{self.chi2_0:.2f}<br>{nxt}")
+        self.prog_label.setText(text)
+        self.statusBar().showMessage(
+            f"Inversion: iteration {iteration}, chi² = {chi2:.2f}")
+        self.prog_bar.setValue(int(round(1000*self._fraction(iteration,
+                                                               chi2))))
+        self.draw_progress_page()
+        self._refresh()
+
+    def _fraction(self, iteration, chi2):
+        frac = iteration/self.max_iter if self.max_iter else 0.
+        c0 = self.chi2_0
+        if c0 is not None and np.isfinite(chi2) and c0 > 1. and chi2 > 0:
+            frac = max(frac, np.log(c0/chi2)/np.log(c0))
+        return float(np.clip(frac, 0., 1.))
+
+    def inversion_done(self):
+        """End of the iterations (the result follows with set_result)."""
+        self.prog_bar.setValue(1000)
+        self.statusBar().showMessage("Inversion finished: rays and plots...")
+        self._refresh()
+
+    def draw_progress_page(self):
+        """chi2 after each iteration (0 = starting model), coloured zones."""
+        fig = self.progress_page.fig
+        fig.clear()
+        ax = fig.add_subplot()
+        hist = np.asarray(self.res.chi2_history if self.res is not None
+                          else self.history, dtype=float)
+        if len(hist):
+            it = np.arange(len(hist))
+            ax.semilogy(it, hist, "o-", color=ACCENT, lw=1.6, ms=6, zorder=3)
+        ax.axhline(1., color=CHI2_GREEN, ls="--", zorder=2,
+                   label="chi² = 1 (fit within the pick uncertainties)")
+        ax.set_yscale("log")
+        n = len(hist)-1
+        ax.set_xlim(-0.3, max(n+1, min(self.max_iter or 5, 5))+0.3)
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        chi2_bands(ax)
+        ax.set_xlabel("Iteration  (0 = starting model)")
+        ax.set_ylabel("chi² (misfit / uncertainty)")
+        ax.grid(True, which="both", alpha=0.3)
+        ax.legend(fontsize=8, loc="upper center")
+        if self.res is not None and not self.running:
+            head = "Convergence of the inversion"
+            last = [("final ", {}),
+                    (f"chi² = {self.res.chi2:.2f}",
+                     chi2_style(self.res.chi2))]
+        elif len(hist):
+            head = "Inversion running: chi² after each iteration"
+            last = [("current ", {}),
+                    (f"chi² = {hist[-1]:.2f}", chi2_style(hist[-1]))]
+        else:
+            head = "Inversion progress"
+            last = "waiting for the first forward calculation..."
+        styled_title(ax, [head, last], fontsize=11)
+        fig.subplots_adjust(left=0.08, right=0.97, bottom=0.09, top=0.88)
+        self.progress_page.canvas.draw_idle()
+
+# ----------------------------------------------------------------- result
+    def set_result(self, result, save_dir=None):
+        """Result of the inversion: draw everything, open the Model step."""
+        self.res = result
+        self.running = False
+        if save_dir is not None:
+            self.save_dir = save_dir
+        self.data = data_of(result)
+        self.diff = np.asarray(result.t_calc)-np.asarray(result.t_obs)
+        self.stats = misfit_statistics(result.t_obs, result.t_calc)
+        self.cell_area = np.array([polygon_area(c) for c in result.cells])
+        self.smooth_rays = None
+        self._set_coverage()
+        for cb, on in ((self.cb_rays, result.show_rays),
+                       (self.cb_mesh, result.show_mesh)):
+            cb.blockSignals(True)
+            cb.setChecked(on)
+            cb.blockSignals(False)
+        self._default_cut()
+        self.smooth_label.setText(f"Smoothing: {result.smoothing}")
+        self.prog_bar.setValue(1000)
+        self.prog_label.setText(
+            f"Finished after {result.iterations} iterations: "
+            f"{chi2_html(result.chi2)}<br>RMS (L2) = "
+            f"{self.stats['rms']:.2f} ms, mean |calc − obs| (L1) = "
+            f"{self.stats['l1']:.2f} ms, {self.stats['n']} picks")
+        self.statusBar().showMessage(
+            f"Inversion finished: chi² = {result.chi2:.2f}")
+        for act in [self.act_save] + self.fwi_actions:
+            act.setEnabled(True)
+        self.draw_model_page()
+        self.draw_progress_page()
+        self.draw_data_page()
+        self._set_step_status()
+        self.show_step(2)
+
+# ------------------------------------------------------------------ model
     def _set_coverage(self):
         """
         log10 of the coverage of every cell: ray length per cell area
@@ -388,9 +724,6 @@ class InversionResultsWindow(QtWidgets.QWidget):
         if self.lc_max <= self.lc_min:
             self.lc_max = self.lc_min+1.
 
-    def _cov_unit(self):
-        return "m/m²" if self.density else "m"
-
     def _default_cut(self):
         """Default cut-off: 10% quantile of the (non zero) coverage."""
         finite = self.log_cov[np.isfinite(self.log_cov)]
@@ -400,12 +733,16 @@ class InversionResultsWindow(QtWidgets.QWidget):
         self.slider.blockSignals(False)
 
     def _change_coverage(self, index):
+        if self.res is None:
+            return
         self.density = index == 0
         self._set_coverage()
         self._default_cut()
         self.draw_model_page()
 
     def _model_resize_draw(self, *args):
+        if self.res is None:
+            return
         self._model_resize()
         self.model_page.canvas.draw_idle()
 
@@ -423,13 +760,12 @@ class InversionResultsWindow(QtWidgets.QWidget):
         res = self.res
         ax.set_xlim(*res.xlim)
         ax.set_ylim(-res.zmax, max(0., self._top()))
-# The panels fill the page width: the vertical exaggeration is shown below
-# the lowest panel (see _update_exaggeration)
         ax.set_aspect("auto")
         ax.set_title(title, fontsize=12)
         ax.set_ylabel("Depth [m]")
+        ax.set_xlabel("Distance [m]")
         ax.xaxis.set_major_locator(MaxNLocator(nbins=12, steps=[1, 2, 5, 10]))
-        ax.yaxis.set_major_locator(MaxNLocator(nbins=5, steps=[1, 2, 5, 10]))
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 5, 10]))
         if res.sensors is not None and len(res.sensors):
             s = np.asarray(res.sensors)
             ax.plot(s[:, 0], s[:, 1], "v", color="k", ms=4, zorder=7,
@@ -442,21 +778,24 @@ class InversionResultsWindow(QtWidgets.QWidget):
         return float(np.max(np.asarray(s)[:, 1]))
 
     def draw_model_page(self):
+        """
+        Final model, ray coverage and starting model: three axes at the same
+        place, sharing their limits; the tab shows one of them.
+        """
         res = self.res
         fig = self.model_page.fig
         fig.clear()
-        axs = fig.subplots(3, 1, sharex=True, sharey=True)
-        self.ax_start, self.ax_final, self.ax_cov = axs
+        self.ax_final = fig.add_subplot()
+        self.ax_cov = fig.add_axes(self.ax_final.get_position(),
+                                   sharex=self.ax_final,
+                                   sharey=self.ax_final)
+        self.ax_start = fig.add_axes(self.ax_final.get_position(),
+                                     sharex=self.ax_final,
+                                     sharey=self.ax_final)
+        axs = [self.ax_final, self.ax_cov, self.ax_start]
         levels = np.asarray(res.levels, dtype=float)
 # Values outside the levels get the "under" and "over" colors of the colormap
         self.vnorm = BoundaryNorm(levels, res.cmap.N, clip=False)
-
-# Starting model
-        pc = PolyCollection(res.cells, array=np.asarray(res.start_model),
-                            cmap=res.cmap, norm=self.vnorm, edgecolors="face",
-                            linewidths=0.)
-        self.ax_start.add_collection(pc)
-        self._model_axes_setup(self.ax_start, "Starting model")
 
 # Final model: faces coloured "by hand" so that they can be shaded
         self.pc_final = PolyCollection(res.cells, edgecolors="none",
@@ -477,8 +816,6 @@ class InversionResultsWindow(QtWidgets.QWidget):
                   f"{s['n']} picks, {res.iterations} iterations")
         box = AnchoredText(legend, loc="lower right", prop=dict(size=9),
                            frameon=True)
-# White, slightly transparent box drawn above the model, rays, mesh and the
-# tick crosses (zorder 6)
         box.patch.set_facecolor("white")
         box.patch.set_alpha(0.8)
         box.set_zorder(10)
@@ -492,7 +829,13 @@ class InversionResultsWindow(QtWidgets.QWidget):
                                 linewidths=0.)
         self.ax_cov.add_collection(pc_cov)
         self._model_axes_setup(self.ax_cov, "Ray coverage")
-        self.ax_cov.set_xlabel("Distance [m]")
+
+# Starting model
+        pc = PolyCollection(res.cells, array=np.asarray(res.start_model),
+                            cmap=res.cmap, norm=self.vnorm, edgecolors="face",
+                            linewidths=0.)
+        self.ax_start.add_collection(pc)
+        self._model_axes_setup(self.ax_start, "Starting model")
 
         for ax in axs:
             add_crosses(ax)
@@ -505,16 +848,17 @@ class InversionResultsWindow(QtWidgets.QWidget):
                         ha="right", va="bottom", fontsize=11)
         sm = ScalarMappable(norm=self.vnorm, cmap=res.cmap)
 # Colour bars in axes of their own, placed by _layout_model
-        self.model_axes = list(axs)
+        self.model_axes = axs
         self.model_caxes = [fig.add_axes([0.9, 0.1, 0.01, 0.2])
                             for _ in axs]
-        for cax in self.model_caxes[:2]:
-            fig.colorbar(sm, cax=cax, label="Velocity [m/s]", extend="both")
+        fig.colorbar(sm, cax=self.model_caxes[0], label="Velocity [m/s]",
+                     extend="both")
         label = ("log10(ray length per area [m/m²])" if self.density
                  else "log10(ray length [m])")
-        cb = fig.colorbar(pc_cov, cax=self.model_caxes[2], label=label)
-        self.cut_line = cb.ax.axhline(self.cutoff(), color=SERIES_COLORS[0],
-                                      lw=2)
+        cb = fig.colorbar(pc_cov, cax=self.model_caxes[1], label=label)
+        self.cut_line = cb.ax.axhline(self.cutoff(), color=ACCENT, lw=2)
+        fig.colorbar(sm, cax=self.model_caxes[2], label="Velocity [m/s]",
+                     extend="both")
         if res.title:
             fig.suptitle(res.title, fontsize=14, fontweight="bold",
                          y=0.995, va="top")
@@ -524,17 +868,32 @@ class InversionResultsWindow(QtWidgets.QWidget):
             self._ve_cid = fig.canvas.mpl_connect(
                 "resize_event", self._model_resize)
         self._model_resize()
+        self.show_model_tab(self.model_tabs.currentIndex(), draw=False)
         self.update_model_page()
 
+    def show_model_tab(self, k, draw=True):
+        """Tab k: 0 final model, 1 ray coverage, 2 starting model."""
+        if self.res is None or not hasattr(self, "model_axes"):
+            return
+        k = max(int(k), 0)
+        for i, (ax, cax) in enumerate(zip(self.model_axes,
+                                          self.model_caxes)):
+            ax.set_visible(i == k)
+            ax.set_navigate(i == k)
+            cax.set_visible(i == k)
+        if draw:
+            self.model_page.canvas.draw_idle()
+
     def _model_resize(self, *args):
+        if self.res is None:
+            return
         self._layout_model()
         self._update_exaggeration()
 
     def _layout_model(self):
         """
-        Make the three model panels as large as possible: the margins around
-        them are fixed in points (room for labels and colour bars only), so
-        they keep the same size when the window size changes.
+        Model panel as large as possible: the margins around it are fixed in
+        points (room for labels and colour bar only).
         """
         fig = self.model_page.fig
         w_pt, h_pt = fig.get_size_inches()*72.
@@ -543,12 +902,12 @@ class InversionResultsWindow(QtWidgets.QWidget):
         m = MODEL_MARGINS
         top = m["top"] if self.res.title else m["top"]-18.
         width = w_pt-m["left"]-m["right"]
-        height = (h_pt-top-m["bottom"]-2*m["gap"])/3.
+        height = h_pt-top-m["bottom"]
         if width <= 10 or height <= 10:
             return
         left = m["left"]
-# True scale: height/width of the panels = depth range/distance range. If
-# the panels would be too high, they are made narrower (and centred)
+# True scale: height/width of the panel = depth range/distance range. If the
+# panel would be too high, it is made narrower (and centred)
         if self.cb_true.isChecked():
             ratio = self._depth_to_distance()
             if width*ratio <= height:
@@ -557,8 +916,8 @@ class InversionResultsWindow(QtWidgets.QWidget):
                 w_new = height/ratio
                 left += (width-w_new)/2.
                 width = w_new
-        for k, (ax, cax) in enumerate(zip(self.model_axes, self.model_caxes)):
-            y_top = h_pt-top-k*(height+m["gap"])
+        y_top = h_pt-top
+        for ax, cax in zip(self.model_axes, self.model_caxes):
             ax.set_position([left/w_pt, (y_top-height)/h_pt,
                              width/w_pt, height/h_pt])
             cax.set_position([(left+width+m["cbar_pad"])/w_pt,
@@ -566,29 +925,29 @@ class InversionResultsWindow(QtWidgets.QWidget):
                               height/h_pt])
 
     def _depth_to_distance(self):
-        """Depth range / distance range of the model panels."""
+        """Depth range / distance range of the model panel."""
         x0, x1 = self.res.xlim
         dz = max(0., self._top())+self.res.zmax
         return dz/abs(x1-x0) if x1 != x0 and dz > 0 else 0.3
 
     def model_figure_size(self, width_in=16.):
         """
-        Figure size (inches) for saving the model page: with true scale, the
-        height follows from the width so that the panels are not reduced.
+        Figure size (inches) for saving a model tab: with true scale, the
+        height follows from the width so that the panel is not reduced.
         """
         m = MODEL_MARGINS
         top = m["top"] if self.res.title else m["top"]-18.
         w_pt = width_in*72.
         if self.cb_true.isChecked():
             h_ax = (w_pt-m["left"]-m["right"])*self._depth_to_distance()
-            h_ax = min(max(h_ax, 72.), 4.*72.)
+            h_ax = min(max(h_ax, 72.), 6.*72.)
         else:
-            h_ax = 3.*72.
-        return width_in, (top+m["bottom"]+2*m["gap"]+3*h_ax)/72.
+            h_ax = 5.*72.
+        return width_in, (top+m["bottom"]+h_ax)/72.
 
     def _update_exaggeration(self, *args):
-        """Write the vertical exaggeration of the model panels."""
-        ax = self.ax_cov
+        """Write the vertical exaggeration of the model panel."""
+        ax = self.ax_final
         bb = ax.get_window_extent()
         x0, x1 = ax.get_xlim()
         z0, z1 = ax.get_ylim()
@@ -623,6 +982,8 @@ class InversionResultsWindow(QtWidgets.QWidget):
 
     def update_model_page(self, *args):
         res = self.res
+        if res is None or not hasattr(self, "pc_final"):
+            return
         cut = self.cutoff()
         rgba = self.res.cmap(self.vnorm(np.asarray(res.final_model)))
         if self.cb_shade.isChecked():
@@ -631,7 +992,7 @@ class InversionResultsWindow(QtWidgets.QWidget):
             self.cut_label.setText(
                 f"10^{cut:.2f} = {10**cut:.3g} m of rays {per}")
         else:
-            self.cut_label.setText("(shading off)")
+            self.cut_label.setText("(fading off)")
         self.slider.setEnabled(self.cb_shade.isChecked())
         self.pc_final.set_facecolor(rgba)
         self.rays_lc.set_segments(self._ray_paths())
@@ -643,53 +1004,14 @@ class InversionResultsWindow(QtWidgets.QWidget):
         self.cut_line.set_visible(self.cb_shade.isChecked())
         self.model_page.canvas.draw_idle()
 
-# --------------------------------------------------------------- progress
-    def draw_progress_page(self):
-        res = self.res
-        fig = self.progress_page.fig
-        fig.clear()
-        gs = fig.add_gridspec(2, 1, height_ratios=[3, 1.2], hspace=0.35)
-        ax = fig.add_subplot(gs[0])
-        hist = np.asarray(res.chi2_history, dtype=float)
-# chi2_history[0] is the misfit of the starting model, the following values
-# the misfit after each iteration: the x-axis starts at iteration 1
-        if len(hist) > 1:
-            it = np.arange(1, len(hist))
-            ax.semilogy(it, hist[1:], "o-", color=SERIES_COLORS[0], lw=1.6,
-                        ms=6)
-            ax.set_xlim(0.5, max(len(hist)-0.5, 1.5))
-        ax.axhline(1., color="0.35", ls="--", lw=1.2,
-                   label="$\\chi^2$ = 1: fit within the pick uncertainties")
-        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
-        ax.grid(True, which="major", color="0.6")
-        ax.grid(True, which="minor", axis="y", color="0.85", ls=":")
-        ax.set_xlabel("Iteration")
-        ax.set_ylabel("$\\chi^2$ (log scale)")
-        ax.set_title("Convergence of the inversion: data misfit $\\chi^2$ "
-                     "after each iteration")
-        ax.legend(loc="upper right")
-        start = f"{hist[0]:.2f}" if len(hist) else "?"
-        text = (
-            "$\\chi^2$ (chi-square) is the mean of the squared misfits "
-            "weighted by the pick uncertainties: "
-            "$\\chi^2 = \\frac{1}{N}\\sum_i ((t_{calc,i}-t_{obs,i})"
-            "/\\sigma_i)^2$.\n"
-            "$\\chi^2 \\approx 1$: the model explains the picks within their "
-            "uncertainties.  $\\chi^2 \\gg 1$: data not fitted (more "
-            "iterations, less smoothing, or picking errors).\n"
-            "$\\chi^2 \\ll 1$: over-fitting (uncertainties too large, model "
-            "may contain artefacts).   Starting model: "
-            f"$\\chi^2$ = {start}.\n"
-            f"Smoothing: {res.smoothing}")
-        tax = fig.add_subplot(gs[1])
-        tax.axis("off")
-        tax.text(0., 1., text, va="top", ha="left", fontsize=10, wrap=True,
-                 transform=tax.transAxes)
-        self.progress_page.canvas.draw_idle()
-
 # ------------------------------------------------------------------- data
     def draw_data_page(self):
+        """
+        Travel times per shot; after the inversion also the calculated
+        times, the misfit matrix and the mean misfit per shot and receiver.
+        """
         res = self.res
+        d = self.data
         fig = self.data_page.fig
         fig.clear()
         ax_h = fig.add_subplot(3, 1, 1)
@@ -698,10 +1020,10 @@ class InversionResultsWindow(QtWidgets.QWidget):
         self.data_axes = (ax_h, ax_m, ax_a)
         self.data_cax = fig.add_axes([0.9, 0.4, 0.01, 0.2])
         self.shot_cax = fig.add_axes([0.9, 0.7, 0.01, 0.2])
-        sx = np.asarray(res.shot_x, dtype=float)
-        gx = np.asarray(res.rec_x, dtype=float)
-        tobs = np.asarray(res.t_obs, dtype=float)
-        tcal = np.asarray(res.t_calc, dtype=float)
+        sx = np.asarray(d.shot_x, dtype=float)
+        gx = np.asarray(d.rec_x, dtype=float)
+        tobs = np.asarray(d.t_obs, dtype=float)
+        tcal = None if res is None else np.asarray(res.t_calc, dtype=float)
         diff = self.diff
         self._data_numbers(sx, gx)
 
@@ -720,68 +1042,84 @@ class InversionResultsWindow(QtWidgets.QWidget):
             k = np.where(sx == s)[0]
             k = k[np.argsort(gx[k])]
             dots, = ax_h.plot(gx[k], tobs[k], "o", ms=3.5, color=col)
-            xc = np.append(gx[k], s)
-            tc = np.append(tcal[k], 0.)
-            o = np.argsort(xc, kind="stable")
-            line, = ax_h.plot(xc[o], tc[o], "-", lw=1.1, color=col)
+            artists = [dots]
+            if tcal is not None:
+                xc = np.append(gx[k], s)
+                tc = np.append(tcal[k], 0.)
+                o = np.argsort(xc, kind="stable")
+                line, = ax_h.plot(xc[o], tc[o], "-", lw=1.1, color=col)
+                artists.append(line)
             star, = ax_h.plot([s], [0.], "*", ms=8, color=col,
                               mec="k", mew=0.4, clip_on=False, zorder=5)
-            self.shot_artists[s] = (dots, line, star)
+            artists.append(star)
+            self.shot_artists[s] = artists
         ax_h.plot([], [], "o", color="0.3", ms=3.5, label="observed")
-        ax_h.plot([], [], "-", color="0.3", label="calculated")
+        if tcal is not None:
+            ax_h.plot([], [], "-", color="0.3", label="calculated")
         ax_h.plot([], [], "*", color="0.3", mec="k", mew=0.4, ms=8,
                   label="shot (t = 0)")
         ax_h.set_ylabel("Travel time [ms]")
         ax_h.set_ylim(bottom=0.)
-        ax_h.set_title("Travel times per shot: observed (dots) and "
-                       "calculated (lines).  Click a curve to highlight it",
+        ax_h.set_title("Travel times per shot: observed (dots)"
+                       + (" and calculated (lines)" if tcal is not None
+                          else "") + ".  Click a curve to highlight it",
                        fontsize=11)
         ax_h.grid(True, color="0.88")
         fig.colorbar(ScalarMappable(norm=shot_norm, cmap=shot_cmap),
                      cax=self.shot_cax, label="Shot position [m]")
         ax_h.legend(fontsize=8, loc="lower left", bbox_to_anchor=(1.01, 0.),
                     borderaxespad=0., handlelength=1.4)
-
-# Misfit matrix: receiver position (x) vs shot position (y)
-        ext = np.quantile(np.abs(diff), 0.99) if len(diff) else 1.
-        ext = ext if ext > 0 else 1.
-        ug, us = np.unique(gx), np.unique(sx)
-        mat = np.full((len(us), len(ug)), np.nan)
-        mat[np.searchsorted(us, sx), np.searchsorted(ug, gx)] = diff
-        mesh = ax_m.pcolormesh(_edges(ug), _edges(us),
-                               np.ma.masked_invalid(mat), cmap="RdBu_r",
-                               vmin=-ext, vmax=ext, shading="flat")
-        fig.colorbar(mesh, cax=self.data_cax, label="calc - obs [ms]")
-        ax_m.set_ylabel("Shot position [m]")
-        s = self.stats
-        ax_m.set_title(f"Misfit per pick (receiver position horizontally): "
-                       f"$\\chi^2$ = {res.chi2:.2f}, RMS = {s['rms']:.2f} ms",
-                       fontsize=11)
-
-# Mean misfit per shot and per receiver
-        self.mean_shot = np.array([diff[sx == v].mean() for v in us])
-        self.mean_rec = np.array([diff[gx == v].mean() for v in ug])
-        self.n_shot = np.array([np.sum(sx == v) for v in us])
-        self.n_rec = np.array([np.sum(gx == v) for v in ug])
-        ax_a.plot(us, self.mean_shot, "o-", color=SERIES_COLORS[0], ms=5,
-                  lw=1.4, label="per shot")
-        ax_a.plot(ug, self.mean_rec, "s-", color=SERIES_COLORS[1], ms=3,
-                  lw=1.1, label="per receiver")
-        ax_a.axhline(0., color="k", lw=0.8)
-        ax_a.set_xlabel("Position [m]")
-        ax_a.set_ylabel("Mean calc - obs [ms]")
-        ax_a.set_title("Mean misfit per shot and per receiver (hover the "
-                       "points for their numbers)", fontsize=11)
-        ax_a.grid(True, color="0.88")
-        ax_a.legend(fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1.),
-                    borderaxespad=0.)
         x_all = np.concatenate([gx, sx]) if len(gx) else np.array([0., 1.])
         pad = 0.02*max(np.ptp(x_all), 1.)
         ax_h.set_xlim(x_all.min()-pad, x_all.max()+pad)
-        for ax in (ax_h, ax_m):
-            ax.tick_params(labelbottom=False)
-        if res.title:
-            fig.suptitle(res.title, fontsize=14, fontweight="bold",
+
+        if tcal is None:
+# Before the result: misfit panels empty
+            for ax in (ax_m, ax_a):
+                ax.set_yticks([])
+                ax.text(0.5, 0.5, "Misfit: available at the end of the "
+                        "inversion", transform=ax.transAxes, ha="center",
+                        va="center", fontsize=11, color="0.45")
+            self.data_cax.set_visible(False)
+            ax_a.set_xlabel("Position [m]")
+            ax_m.tick_params(labelbottom=False)
+        else:
+# Misfit matrix: receiver position (x) vs shot position (y)
+            ext = np.quantile(np.abs(diff), 0.99) if len(diff) else 1.
+            ext = ext if ext > 0 else 1.
+            ug, us = np.unique(gx), np.unique(sx)
+            mat = np.full((len(us), len(ug)), np.nan)
+            mat[np.searchsorted(us, sx), np.searchsorted(ug, gx)] = diff
+            mesh = ax_m.pcolormesh(_edges(ug), _edges(us),
+                                   np.ma.masked_invalid(mat), cmap="RdBu_r",
+                                   vmin=-ext, vmax=ext, shading="flat")
+            fig.colorbar(mesh, cax=self.data_cax, label="calc - obs [ms]")
+            ax_m.set_ylabel("Shot position [m]")
+            s = self.stats
+            ax_m.set_title(f"Misfit per pick (receiver position "
+                           f"horizontally): $\\chi^2$ = {res.chi2:.2f}, "
+                           f"RMS = {s['rms']:.2f} ms", fontsize=11)
+# Mean misfit per shot and per receiver
+            self.mean_shot = np.array([diff[sx == v].mean() for v in us])
+            self.mean_rec = np.array([diff[gx == v].mean() for v in ug])
+            self.n_shot = np.array([np.sum(sx == v) for v in us])
+            self.n_rec = np.array([np.sum(gx == v) for v in ug])
+            ax_a.plot(us, self.mean_shot, "o-", color=SERIES_COLORS[0], ms=5,
+                      lw=1.4, label="per shot")
+            ax_a.plot(ug, self.mean_rec, "s-", color=SERIES_COLORS[1], ms=3,
+                      lw=1.1, label="per receiver")
+            ax_a.axhline(0., color="k", lw=0.8)
+            ax_a.set_xlabel("Position [m]")
+            ax_a.set_ylabel("Mean calc - obs [ms]")
+            ax_a.set_title("Mean misfit per shot and per receiver (hover "
+                           "the points for their numbers)", fontsize=11)
+            ax_a.grid(True, color="0.88")
+            ax_a.legend(fontsize=8, loc="upper left",
+                        bbox_to_anchor=(1.01, 1.), borderaxespad=0.)
+            for ax in (ax_h, ax_m):
+                ax.tick_params(labelbottom=False)
+        if d.title:
+            fig.suptitle(d.title, fontsize=14, fontweight="bold",
                          y=0.995, va="top")
 
         self.data_ann = None
@@ -803,7 +1141,7 @@ class InversionResultsWindow(QtWidgets.QWidget):
         fig = self.data_page.fig
         w_pt, h_pt = fig.get_size_inches()*72.
         m = DATA_MARGINS
-        top = m["top"] if self.res.title else m["top"]-18.
+        top = m["top"] if self.data.title else m["top"]-18.
         width = w_pt-m["left"]-m["right"]
         free = h_pt-top-m["bottom"]-2*m["gap"]
         if width <= 10 or free <= 30:
@@ -830,13 +1168,13 @@ class InversionResultsWindow(QtWidgets.QWidget):
         """Shot and receiver numbers of every position (if known)."""
         self.shot_numbers = {}
         self.rec_numbers = {}
-        res = self.res
-        if res.shot_nr is not None and len(res.shot_nr) == len(sx):
+        d = self.data
+        if d.shot_nr is not None and len(d.shot_nr) == len(sx):
             self.shot_numbers = {float(x): int(n)
-                                 for x, n in zip(sx, res.shot_nr)}
-        if res.rec_nr is not None and len(res.rec_nr) == len(gx):
+                                 for x, n in zip(sx, d.shot_nr)}
+        if d.rec_nr is not None and len(d.rec_nr) == len(gx):
             self.rec_numbers = {float(x): int(n)
-                                for x, n in zip(gx, res.rec_nr)}
+                                for x, n in zip(gx, d.rec_nr)}
 
     def _shot_name(self, x):
         n = self.shot_numbers.get(float(x))
@@ -855,26 +1193,30 @@ class InversionResultsWindow(QtWidgets.QWidget):
         ax = event.inaxes
         if ax is None or event.x is None:
             return None
-        res = self.res
-        sx = np.asarray(res.shot_x, dtype=float)
-        gx = np.asarray(res.rec_x, dtype=float)
+        d = self.data
+        sx = np.asarray(d.shot_x, dtype=float)
+        gx = np.asarray(d.rec_x, dtype=float)
+        tobs = np.asarray(d.t_obs, dtype=float)
 
         def nearest(x, y):
             pts = ax.transData.transform(np.column_stack([x, y]))
-            d = np.hypot(pts[:, 0]-event.x, pts[:, 1]-event.y)
-            if len(d) == 0:
+            dist = np.hypot(pts[:, 0]-event.x, pts[:, 1]-event.y)
+            if len(dist) == 0:
                 return None
-            i = int(np.argmin(d))
-            return i if d[i] <= radius else None
+            i = int(np.argmin(dist))
+            return i if dist[i] <= radius else None
 
         if ax is ax_h:
-            i = nearest(gx, res.t_obs)
+            i = nearest(gx, tobs)
             if i is None:
                 return None
+            calc = "" if self.res is None else \
+                f", calc {self.res.t_calc[i]:.2f} ms"
             return (f"shot {self._shot_name(sx[i])}\n"
                     f"receiver {self._rec_name(gx[i])}\n"
-                    f"obs {res.t_obs[i]:.2f} ms, calc {res.t_calc[i]:.2f} ms",
-                    sx[i], (gx[i], res.t_obs[i]))
+                    f"obs {tobs[i]:.2f} ms{calc}", sx[i], (gx[i], tobs[i]))
+        if self.res is None:
+            return None
         if ax is ax_m:
             i = nearest(gx, sx)
             if i is None:
@@ -935,29 +1277,55 @@ class InversionResultsWindow(QtWidgets.QWidget):
                 a.set_alpha(alpha)
         self.data_page.canvas.draw_idle()
 
+# ------------------------------------------------------------------- save
+    def save_figures_here(self):
+        """Menu File > Save figures: into the folder of the results."""
+        if self.res is None:
+            return
+        import os
+        prefix = os.path.join(self.save_dir or os.getcwd(),
+                              "inversion_results")
+        files = self.save_figures(prefix)
+        self.statusBar().showMessage(
+            f"{len(files)} figures saved: {prefix}_*.png", 10000)
+        print("Figures saved:\n    " + "\n    ".join(files))
+
     def save_figures(self, prefix):
         """
-        Save the three pages as prefix_model.png, _progress, _data, with a
-        fixed size (independent of the size of the window on the screen).
+        Save the pages as prefix_data.png, _progress, _model, _coverage and
+        _start_model (the three model tabs), with a fixed size (independent
+        of the size of the window on the screen). Returns the file names.
         """
-        sizes = ((self.model_page, "model", self.model_figure_size()),
-                 (self.progress_page, "progress", (13., 8.)),
-                 (self.data_page, "data", (16., 14.)))
-        for page, name, size in sizes:
+        files = []
+        jobs = [(self.data_page, "data", (16., 14.), None),
+                (self.progress_page, "progress", (13., 8.), None)]
+        if self.res is not None:
+            size = self.model_figure_size()
+            jobs += [(self.model_page, name, size, k)
+                     for k, name in enumerate(MODEL_FILES)]
+        tab = self.model_tabs.currentIndex()
+        for page, name, size, k in jobs:
             fig = page.fig
             old = fig.get_size_inches().copy()
             fig.set_size_inches(*size, forward=False)
-            if page is self.model_page:
+            if k is not None:
+                self.show_model_tab(k, draw=False)
                 self._model_resize()
             elif page is self.data_page:
                 self._layout_data()
-            fig.savefig(f"{prefix}_{name}.png", dpi=120)
+            fname = f"{prefix}_{name}.png"
+            fig.savefig(fname, dpi=120)
+            files.append(fname)
             fig.set_size_inches(*old, forward=False)
-            if page is self.model_page:
+            if k is not None:
                 self._model_resize()
             elif page is self.data_page:
                 self._layout_data()
+        if self.res is not None:
+            self.show_model_tab(tab, draw=False)
+        for page in (self.data_page, self.progress_page, self.model_page):
             page.canvas.draw_idle()
+        return files
 
 
 def _coverage_cmap():
