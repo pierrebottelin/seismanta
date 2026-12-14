@@ -2,7 +2,7 @@ For the data in the given example, 60 geophones were placed at 1m distance from 
 
 The numbering of the files is not contiguous, because several shot were repeated and the bad files were deleted. So, although the file numbers go from 1 to 34, only 31 files are stored, one per shot point.
 
-Several shots had bad trigger timing, triggering too early. In file “file_corrections.dat”, the time corrections are given for recorded files (not shot point numbers!) 6, 7, 8, 9, 11, 14, 18, 21, 25 and 26. In recorded file 23, a wrong shot point number was stored. This is also corrected by an entry in file “file_corrections.dat”. No corrections for specific receivers had to be applied, therefore, no file “receiver_corrections.dat” is present.
+Several shots had bad trigger timing, triggering too early. In file “file_corrections.dat”, the time corrections are given for recorded files (not shot point numbers!) 6, 7, 8, 9, 11, 14, 18, 21, 25 and 26. In recorded file 23, a wrong shot point number was stored (22 instead of 21). In this copy of the data, the header of Rec_00023.seg2 has been corrected directly (SOURCE_STATION_NUMBER 21, SOURCE_LOCATION 20.000), so no entry in “file_corrections.dat” is needed for it. Note that “file_corrections.dat” itself is not provided with the data. No corrections for specific receivers had to be applied, therefore, no file “receiver_corrections.dat” is present.
 
 Finally, there is a file “picks.dat” containing picks already done by myself and a file “calc_picks.dat” containing calculated picks from a tomography model.
 
