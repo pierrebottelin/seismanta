@@ -13,7 +13,9 @@ geoelec-ert), each step greyed until it is available:
     Model     three tabs at the same scale: final model (rays, mesh cells,
               faded where the coverage is below a cut-off chosen with a
               slider, misfit statistics as a legend), ray coverage, starting
-              model. Available at the end of the inversion.
+              model. Available at the end of the inversion. Velocity colour
+              scale (automatic / fixed limits, colour map, import / export)
+              as in geoelec-ert, see colour_scale.py.
 
 Menu File: save the figures (into the folder of the results), save the model
 for full-waveform inversion (SOFI2D, ShaVi).
@@ -33,6 +35,7 @@ Contains the following functions:
     chi2_bands
 """
 
+import os
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -48,8 +51,18 @@ from matplotlib.offsetbox import AnchoredText
 from matplotlib.ticker import MaxNLocator
 from PyQt5 import QtCore, QtWidgets
 
+from ..colour_scale import (DEFAULT_CMAP, ColourScale, auto_limits,
+                            known_cmap, outside)
+from .colour_scale_box import ColourScaleBox
+
+SCALE_FILTERS = ("SeisManta colour scale (*.json);;Surfer colour map (*.clr);;"
+                 "Contour values (*.txt)")
+
 # Width (in decades of coverage) over which the shading fades below cut-off
 FADE_DECADES = 0.5
+# Positions of the cut-off slider: 0 = cut-off 0 (no shading), 1 to
+# SLIDER_STEPS = smallest to largest coverage of the cells (log10)
+SLIDER_STEPS = 200
 # Space around the model panels, in points: axis labels on the left and the
 # bottom, colour bars with their labels on the right, titles above
 MODEL_MARGINS = {"left": 62., "right": 92., "top": 52., "bottom": 46.,
@@ -101,6 +114,10 @@ class InversionResult:
 # Misfit after each iteration (0 = starting model): list of dicts of
 # misfit_statistics (rms and l1 in ms, rrms in %)
     misfit_history: list = field(default_factory=list)
+# Name of the velocity colour map (see colour_scale.py) and whether the
+# limits of the colour scale were given by the user (else automatic)
+    cmap_name: str = ""
+    scale_fixed: bool = False
 
 
 def misfit_statistics(t_obs, t_calc):
@@ -366,6 +383,8 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.running = False
         self.diff = None
         self.density = True
+        self.scale = ColourScale()  # velocity colour scale (models)
+        self.auto_lim = (self.scale.vmin, self.scale.vmax)
         self.setWindowTitle("Tomography")
         self.resize(1600, 1000)
         self._build_menu()
@@ -543,11 +562,18 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         bl.addWidget(self.cov_kind)
         bl.addWidget(QtWidgets.QLabel("Cut-off:"))
         self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
-        self.slider.setRange(0, 200)
+        self.slider.setRange(0, SLIDER_STEPS)
+        self.slider.setToolTip("Left end: cut-off 0, no shading (even the "
+                               "cells without rays are shown)")
         bl.addWidget(self.slider)
         self.cut_label = self._hint("")
         bl.addWidget(self.cut_label)
         lay.addWidget(box)
+        self.scale_box = ColourScaleBox(self.scale)
+        self.scale_box.changed.connect(self._scale_changed)
+        self.scale_box.import_requested.connect(self.import_scale)
+        self.scale_box.export_requested.connect(self.export_scale)
+        lay.addWidget(self.scale_box)
         lay.addStretch(1)
         self.cb_rays.toggled.connect(self.update_model_page)
         self.cb_smooth.toggled.connect(self.update_model_page)
@@ -556,7 +582,13 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.cb_true.toggled.connect(self._model_resize_draw)
         self.cov_kind.currentIndexChanged.connect(self._change_coverage)
         self.slider.valueChanged.connect(self.update_model_page)
-        return w
+# The controls may be higher than the window: scroll
+        scroll = QtWidgets.QScrollArea()
+        scroll.setWidget(w)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        return scroll
 
 # ------------------------------------------------------------------ steps
     def step_open(self, i):
@@ -754,6 +786,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
             cb.setChecked(on)
             cb.blockSignals(False)
         self._default_cut()
+        self._init_scale(result)
         self.smooth_label.setText(f"Smoothing: {result.smoothing}")
         self.prog_bar.setValue(1000)
         self.prog_label.setText(
@@ -771,6 +804,93 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.draw_data_page()
         self._set_step_status()
         self.show_step(2)
+
+# ----------------------------------------------------- velocity colour scale
+    def _init_scale(self, result):
+        """
+        Colour scale of the result: colour map and limits chosen in the
+        dialog of the tomography (fixed if given there, else automatic).
+        """
+        cov = np.asarray(result.coverage, dtype=float)
+        final = np.asarray(result.final_model, dtype=float)
+        covered = final[cov > 0] if np.any(cov > 0) else final
+        self.auto_lim = auto_limits(result.start_model, covered)
+        s = self.scale
+        name = result.cmap_name or DEFAULT_CMAP
+        s.cmap = name if known_cmap(name) else DEFAULT_CMAP
+        s.colors, s.reverse = [], False
+        s.fixed = bool(result.scale_fixed)
+        levels = np.asarray(result.levels, dtype=float)
+        if len(levels) > 1:
+            s.vmin, s.vmax = float(levels[0]), float(levels[-1])
+        else:
+            s.vmin, s.vmax = self.auto_lim
+        self.scale_box.refresh()
+
+    def _velocity_colours(self):
+        """Colour map and norm of the velocities, from the colour scale."""
+        s = self.scale
+        lim = s.limits(self.auto_lim)
+        self.vcmap = s.colormap()
+# Values outside the levels get the "under" and "over" colors of the colormap
+        self.vnorm = BoundaryNorm(s.levels(lim), self.vcmap.N, clip=False)
+        box = self.scale_box
+        box.set_auto(self.auto_lim)
+        n_lo, n_hi = outside(self.res.final_model, lim)
+        box.set_outside(n_lo, n_hi, len(self.res.final_model), "model cells")
+        box.set_special_warning(
+            "" if s.special_ok(lim) else
+            "The cyan of this map is outside the scale: colours spread "
+            "evenly instead.")
+
+    def _scale_changed(self):
+        """The colour scale was edited: redraw the models (same zoom)."""
+        self.scale_box.refresh()
+        if self.res is None or not hasattr(self, "ax_final"):
+            return
+        xlim, ylim = self.ax_final.get_xlim(), self.ax_final.get_ylim()
+        self.draw_model_page()
+        self.ax_final.set_xlim(xlim)
+        self.ax_final.set_ylim(ylim)
+        self.model_page.canvas.draw_idle()
+        self.statusBar().showMessage(
+            f"Colour scale: {self.scale.describe()}")
+
+    def import_scale(self):
+        fn, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self, "Import a colour scale", self.save_dir, SCALE_FILTERS)
+        if not fn:
+            return
+        try:
+            new = ColourScale.load(fn, self.scale)
+        except Exception as e:                                  # noqa: BLE001
+            QtWidgets.QMessageBox.warning(self, "Colour scale",
+                                          f"Cannot read {fn}:\n\n{e}")
+            return
+        self.scale.__dict__.update(new.__dict__)   # same object as the box
+        self._scale_changed()
+        self.statusBar().showMessage(
+            f"Colour scale imported: {self.scale.describe()}")
+
+    def export_scale(self):
+        fn, flt = QtWidgets.QFileDialog.getSaveFileName(
+            self, "Export the colour scale", self.save_dir, SCALE_FILTERS)
+        if not fn:
+            return
+        if not os.path.splitext(fn)[1]:   # extension from the chosen filter
+            fn += {"Surfer": ".clr", "Contour": ".txt"}.get(flt.split()[0],
+                                                            ".json")
+        s = self.scale
+        if not s.fixed:                   # save the limits shown now
+            s = ColourScale(**{**s.__dict__, "fixed": True})
+            s.vmin, s.vmax = self.auto_lim
+        try:
+            s.save(fn)
+        except Exception as e:                                  # noqa: BLE001
+            QtWidgets.QMessageBox.warning(self, "Colour scale",
+                                          f"Cannot write {fn}:\n\n{e}")
+            return
+        self.statusBar().showMessage(f"Colour scale exported to {fn}")
 
 # ------------------------------------------------------------------ model
     def _set_coverage(self):
@@ -813,13 +933,23 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.model_page.canvas.draw_idle()
 
     def _slider_to_cut(self, value):
-        return self.lc_min+(self.lc_max-self.lc_min)*value/200.
+        """log10 of the cut-off; None at the left end (cut-off 0)."""
+        if value <= 0:
+            return None
+        return self.lc_min+(self.lc_max-self.lc_min)*(value-1)/(
+            SLIDER_STEPS-1.)
 
     def _cut_to_slider(self, cut):
-        return int(round((cut-self.lc_min)/(self.lc_max-self.lc_min)*200.))
+        if cut is None:
+            return 0
+        v = (cut-self.lc_min)/(self.lc_max-self.lc_min)*(SLIDER_STEPS-1.)+1
+        return int(np.clip(round(v), 1, SLIDER_STEPS))
 
     def cutoff(self):
-        """Actual coverage cut-off, log10 of the summed ray length [m]."""
+        """
+        Actual coverage cut-off, log10 of the coverage (ray length per cell
+        or per m²); None: cut-off 0, no shading.
+        """
         return self._slider_to_cut(self.slider.value())
 
     def _model_axes_setup(self, ax, title):
@@ -859,9 +989,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
                                      sharex=self.ax_final,
                                      sharey=self.ax_final)
         axs = [self.ax_final, self.ax_cov, self.ax_start]
-        levels = np.asarray(res.levels, dtype=float)
-# Values outside the levels get the "under" and "over" colors of the colormap
-        self.vnorm = BoundaryNorm(levels, res.cmap.N, clip=False)
+        self._velocity_colours()
 
 # Final model: faces coloured "by hand" so that they can be shaded
         self.pc_final = PolyCollection(res.cells, edgecolors="none",
@@ -898,7 +1026,8 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
 
 # Starting model
         pc = PolyCollection(res.cells, array=np.asarray(res.start_model),
-                            cmap=res.cmap, norm=self.vnorm, edgecolors="face",
+                            cmap=self.vcmap, norm=self.vnorm,
+                            edgecolors="face",
                             linewidths=0.)
         self.ax_start.add_collection(pc)
         self._model_axes_setup(self.ax_start, "Starting model")
@@ -912,7 +1041,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
                         ha="left", va="bottom", fontsize=11)
                 ax.text(1., 1.01, res.dir_end, transform=ax.transAxes,
                         ha="right", va="bottom", fontsize=11)
-        sm = ScalarMappable(norm=self.vnorm, cmap=res.cmap)
+        sm = ScalarMappable(norm=self.vnorm, cmap=self.vcmap)
 # Colour bars in axes of their own, placed by _layout_model
         self.model_axes = axs
         self.model_caxes = [fig.add_axes([0.9, 0.1, 0.01, 0.2])
@@ -922,7 +1051,9 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         label = ("log10(ray length per area [m/m²])" if self.density
                  else "log10(ray length [m])")
         cb = fig.colorbar(pc_cov, cax=self.model_caxes[1], label=label)
-        self.cut_line = cb.ax.axhline(self.cutoff(), color=ACCENT, lw=2)
+        cut = self.cutoff()
+        self.cut_line = cb.ax.axhline(self.lc_min if cut is None else cut,
+                                      color=ACCENT, lw=2)
         fig.colorbar(sm, cax=self.model_caxes[2], label="Velocity [m/s]",
                      extend="both")
         if res.title:
@@ -1051,12 +1182,15 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         if res is None or not hasattr(self, "pc_final"):
             return
         cut = self.cutoff()
-        rgba = self.res.cmap(self.vnorm(np.asarray(res.final_model)))
+        rgba = self.vcmap(self.vnorm(np.asarray(res.final_model)))
         if self.cb_shade.isChecked():
-            rgba[:, 3] = coverage_alpha(self.log_cov, cut)
             per = "per m² of cell" if self.density else "per cell"
-            self.cut_label.setText(
-                f"10^{cut:.2f} = {10**cut:.3g} m of rays {per}")
+            if cut is None:
+                self.cut_label.setText("0: no shading")
+            else:
+                rgba[:, 3] = coverage_alpha(self.log_cov, cut)
+                self.cut_label.setText(
+                    f"10^{cut:.2f} = {10**cut:.3g} m of rays {per}")
         else:
             self.cut_label.setText("(fading off)")
         self.slider.setEnabled(self.cb_shade.isChecked())
@@ -1066,8 +1200,10 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
                                   and self.res.smooth_rays_fn is not None)
         self.rays_lc.set_visible(self.cb_rays.isChecked())
         self.mesh_pc.set_visible(self.cb_mesh.isChecked())
-        self.cut_line.set_ydata([cut, cut])
-        self.cut_line.set_visible(self.cb_shade.isChecked())
+        if cut is not None:
+            self.cut_line.set_ydata([cut, cut])
+        self.cut_line.set_visible(self.cb_shade.isChecked()
+                                  and cut is not None)
         self.model_page.canvas.draw_idle()
 
 # ------------------------------------------------------------------- data

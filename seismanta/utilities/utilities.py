@@ -438,6 +438,10 @@ class Utilities:
         del pos, val, sig, positions, signs, values
         return max_pos, max_val, min_pos, min_val
 
+    def _shot_picks(self):
+        """Actual picks by shot, for the Interpret windows ("Update")."""
+        return shot_picks(self.traces, self.geom, self.files)
+
     def interceptTimes(self):
         """
         Menu Interpret > Intercept times: choose shots, draw their
@@ -450,7 +454,8 @@ class Utilities:
                 "No measured picks: pick first arrivals before interpreting.",
                 QtWidgets.QMessageBox.Ok)
             return
-        win = InterceptTimesWindow(picks, dx=self.geom.dx_geo)
+        win = InterceptTimesWindow(picks, dx=self.geom.dx_geo,
+                                   picks_source=self._shot_picks)
         if not win.choose_shots():
             return
         self.w_intercept = win
@@ -471,7 +476,8 @@ class Utilities:
             return
         old = getattr(self, "w_intercept", None)
         win = PlusMinusWindow(picks, dx=self.geom.dx_geo,
-                              branches=dict(old.branches) if old else None)
+                              branches=dict(old.branches) if old else None,
+                              picks_source=self._shot_picks)
         if not win.choose_pair():
             return
         self.w_plus_minus = win
@@ -2377,6 +2383,41 @@ class Utilities:
                 fo.write(" \\")
                 fo.write("\n")
 
+    def tomography(self, *args):
+        """
+        Menu Interpret > Tomography. If a tomography has already been run
+        (its window may have been closed), ask whether to display its results
+        again or to re-run the inversion.
+        """
+        w = self.w_tomo
+        if w is not None and getattr(w, "running", False):
+            w.showMaximized()
+            w.raise_()
+            return
+        if w is not None and getattr(w, "res", None) is not None:
+            folder = os.path.basename(os.path.normpath(w.save_dir or ""))
+            box = QtWidgets.QMessageBox(
+                QtWidgets.QMessageBox.Question, "Tomography",
+                "Do you want to display the tomography results or re-run "
+                "the inversion?"
+                + (f"\n\nResults: folder {folder}" if folder else ""),
+                parent=self.window)
+            show = box.addButton("Display the results",
+                                 QtWidgets.QMessageBox.AcceptRole)
+            rerun = box.addButton("Re-run the inversion",
+                                  QtWidgets.QMessageBox.ActionRole)
+            box.addButton(QtWidgets.QMessageBox.Cancel)
+            box.setDefaultButton(show)
+            box.exec_()
+            if box.clickedButton() is show:
+                w.showMaximized()
+                w.raise_()
+                w.activateWindow()
+                return
+            if box.clickedButton() is not rerun:
+                return
+        self.inversion()
+
     def inversion(self, code=0):
         """
         Function uses Pygimly for tomography inversion.
@@ -2794,6 +2835,9 @@ class Utilities:
             lin_scale = False
         else:
             lin_scale = True
+# Limits of the colour scale given by the user (fixed in the tomography
+# window), else automatic
+        scale_fixed = self.v_scale_min > 0 and self.v_scale_max > 0
         if self.v_scale_min <= 0:
             self.v_scale_min = max(self.q1_start, self.q1_end)
             self.v_scale_min = np.round(self.v_scale_min/100, 0)*100
@@ -2909,7 +2953,8 @@ class Utilities:
             cells=cells, start_model=np.asarray(self.startModel),
             final_model=np.asarray(self.endModel_all),
             coverage=np.asarray(self.cover, dtype=float), rays=ray_paths,
-            cmap=cmp, levels=self.levels,
+            cmap=cmp, levels=self.levels, cmap_name=color_scale,
+            scale_fixed=scale_fixed,
             xlim=(self.xax_min, self.xax_max), zmax=self.zmax_plt,
             shot_x=self.sx, rec_x=self.gx, t_obs=self.dat, t_calc=self.calc,
             chi2=float(self.mgr.inv.chi2()),

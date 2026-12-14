@@ -280,7 +280,7 @@ class Main(QtWidgets.QWidget):
         self.window.BlackTraces.toggled.connect(self.window.setTraceStyle)
 # Actions for menu Utilities
 # (P_Model and S-model are replaced by Interpret > Intercept times)
-        self.window.Tomography.triggered.connect(self.utilities.inversion)
+        self.window.Tomography.triggered.connect(self.utilities.tomography)
         self.window.Checker.triggered.connect(self.utilities.checkerboard)
         self.window.Envelopes.triggered.connect(self.utilities.envel)
         self.window.TauP.triggered.connect(self.utilities.tauP)
