@@ -117,6 +117,58 @@ def hard_exit(code=0):
     os._exit(code)
 
 
+def section_menu(menu, sections):
+    """
+    Put the entries of `menu` in sections with a title (bold grey label:
+    QMenu.addSection shows no text with the Windows style), separated by
+    lines. sections: list of (title, list of QAction or QMenu). Entries of
+    the menu that are not listed are kept at the end. The entries are
+    removed and added again (not deleted: QMenu.clear would delete the
+    coloured items owned by the menu).
+    """
+    old = [a for a in menu.actions() if not a.isSeparator()
+           and not getattr(a, "section_title", False)]
+    placed = []
+    for a in menu.actions():
+        menu.removeAction(a)
+    for i, (title, objs) in enumerate(sections):
+        if i:
+            menu.addSeparator()
+        label = QLabel(title)
+        label.setStyleSheet("color: #555555; font-weight: bold; "
+                            "padding: 3px 8px 1px 8px;")
+        head = QtWidgets.QWidgetAction(menu)
+        head.setDefaultWidget(label)
+        head.setEnabled(False)
+        head.section_title = True
+        menu.addAction(head)
+        for obj in objs:
+            entry = next((a for a in old
+                          if _menu_entry_of(a, obj) is not None), None)
+            if entry is not None:
+                menu.addAction(entry)
+                placed.append(entry)
+    rest = [a for a in old if a not in placed]
+    if rest:
+        menu.addSeparator()
+        for a in rest:
+            menu.addAction(a)
+
+
+def _menu_entry_of(entry, obj):
+    """entry if it is the (coloured) entry showing obj, else None."""
+    if isinstance(obj, QtWidgets.QMenu):
+        return entry if (getattr(entry, "submenu", None) is obj
+                         or entry is obj.menuAction()) else None
+    if entry is obj:
+        return entry
+    button = getattr(entry, "button", None)
+    if button is not None and not hasattr(entry, "submenu") and \
+            button.text().startswith(obj.text()):
+        return entry
+    return None
+
+
 class Main(QtWidgets.QWidget):
     """
     Main class for PyRefra
@@ -276,8 +328,8 @@ class Main(QtWidgets.QWidget):
         self.sectionPickingMenu()# Menu Interpret, after menu Picking
         self.window.interpretMenu = QtWidgets.QMenu("Interpret",
                                                     self.window.menubar)
-        self.window.menubar.insertMenu(self.window.Filter.menuAction(),
-                                       self.window.interpretMenu)
+# Interpret is the last menu, after Filter and Mute (data processing first)
+        self.window.menubar.addMenu(self.window.interpretMenu)
         self.window.InterceptTimes = self.window.interpretMenu.addAction(
             "Intercept times")
         self.window.InterceptTimes.setToolTip(
@@ -308,6 +360,8 @@ class Main(QtWidgets.QWidget):
                           (self.window.interpretMenu, self.window.Checker),
                           (self.window.Utilities, self.window.TauP)):
             level_item(menu, act, "GGC4", self.window)
+# Menus Display, Utilities and Interpret in sections with a title
+        self.sectionMenus()
 # Actions for menu Filter
         self.window.FrequencyFilter.triggered.connect(self.utilities.filterAll)
         self.window.FiltTrace.triggered.connect(self.utilities.filterTrace)
@@ -380,8 +434,7 @@ class Main(QtWidgets.QWidget):
         edit picks, display and save.
         """
         w = self.window
-        menu = w.Picking
-        sections = [
+        section_menu(w.Picking, [
             ("Picking on this gather", [w.ManualPicks, w.AmpPicks, w.StaLta,
                                         w.CorrelationPicks]),
             ("Picking on several shots", [w.BatchPicks, w.T0Picks]),
@@ -389,22 +442,31 @@ class Main(QtWidgets.QWidget):
                             w.erasePicks]),
             ("Display and save", [w.plotAllPicks, w.PlotCalculatedTimes,
                                   w.falseCol, w.StorePicks, w.StoreGimli]),
-        ]
-        menu.clear()
-        for i, (title, actions) in enumerate(sections):
-            if i:
-                menu.addSeparator()
-# Title of the section: a label (QMenu.addSection shows no text with the
-# Windows style)
-            label = QLabel(title)
-            label.setStyleSheet("color: #555555; font-weight: bold; "
-                                "padding: 3px 8px 1px 8px;")
-            head = QtWidgets.QWidgetAction(menu)
-            head.setDefaultWidget(label)
-            head.setEnabled(False)
-            menu.addAction(head)
-            for act in actions:
-                menu.addAction(act)
+        ])
+
+    def sectionMenus(self):
+        """Menus Display, Utilities and Interpret in sections with a title."""
+        w = self.window
+        section_menu(w.plotMenu, [
+            ("Original data", [w.originalDataScreen, w.originalDataAll]),
+            ("Gathers", [w.shotGather, w.fileGather, w.receiverGather,
+                         w.distanceGather, w.component, w.phaseAngles,
+                         w.NumberOrder]),
+            ("Zoom", [w.zoom, w.zoom_Out, w.zoom_In, w.zoom_Initial]),
+            ("Amplitudes", [w.t_Norm, w.t_Gain, w.d_Gain, w.Agc]),
+            ("Trace style", [w.BlackTraces]),
+        ])
+        section_menu(w.Utilities, [
+            ("Signal analysis", [w.Envelopes, w.TauP, w.Attenuation,
+                                 w.Pseudo_velocity]),
+            ("Trace sign", [w.TraceSign, w.ChangeSign]),
+            ("Air wave", [w.air_wave, w.define_air_wave]),
+            ("Visualisation", [w.Animation, w.Change_colors]),
+        ])
+        section_menu(w.interpretMenu, [
+            ("Layered medium", [w.InterceptTimes, w.timeTermMenu]),
+            ("Tomography", [w.Tomography, w.Checker]),
+        ])
 
     def eventFilter(self, obj, event):
         """
