@@ -362,7 +362,8 @@ def shot_picks(traces, geom, files=None):
     out = {}
     names = getattr(files, "names", None) or []
     for ntr in range(len(traces.npick)):
-        if traces.npick[ntr] <= 0:
+# Picks left at t = 0 or at negative times are not travel times: ignored
+        if traces.npick[ntr] <= 0 or traces.pick_times[ntr][0] <= 0:
             continue
         ns = int(traces.shot[ntr])
         d = out.setdefault(ns, {"x": float(traces.shot_pos[ntr]), "rec_x": [],

@@ -506,7 +506,8 @@ class Traces():
                     ntr = self.sht_rec_dict[(ii, jj)]
                 else:
                     continue
-                if self.npick[ntr] > 0:
+# Picks left at t = 0 or at negative times are not travel times: ignored
+                if self.npick[ntr] > 0 and self.pick_times[ntr][0] > 0:
                     t[i, j] += max(self.pick_times[ntr][0], self.data.dt)
                     e[i, j] += (self.pick_times_max[ntr][0] -
                                 self.pick_times_min[ntr][0])/2
