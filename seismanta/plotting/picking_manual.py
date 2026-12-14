@@ -71,7 +71,6 @@ class ManualPickMixin:
             self.active_trace = None
             return
         offsets = np.abs(np.asarray(self.x_off, dtype=float)[cand])
-        self.shot_x_screen = self.x[cand[int(np.argmin(offsets))]]
         self.active_trace = None
         self.setActiveTrace(cand[int(np.argmin(offsets))])
 
@@ -89,14 +88,6 @@ class ManualPickMixin:
         k = cand.index(i) if i in cand else 0
         k = min(max(k+int(direction), 0), len(cand)-1)
         self.setActiveTrace(cand[k])
-
-    def advanceActiveTrace(self):
-        """After a pick: next trace, away from the shot."""
-        i = getattr(self, "active_trace", None)
-        if i is None:
-            return
-        x_shot = getattr(self, "shot_x_screen", self.x[i])
-        self.moveActiveTrace(-1 if self.x[i] < x_shot else 1)
 
     def closePendingPick(self):
         """
@@ -485,9 +476,9 @@ class ManualPickMixin:
         shot, then the left / right arrows choose another one. Press left
         mouse button to define the time of the pick of the active trace
         (wherever the click is in x). Then click again left mouse button to
-        define the uncertainty range around the pick; the next trace away
-        from the shot becomes active. Only one pick per trace: picking a
-        trace again replaces its pick
+        define the uncertainty range around the pick. The active trace does
+        not change with the clicks: only the left / right arrows change it.
+        Only one pick per trace: picking a trace again replaces its pick
 
         Click central mouse button (wheel) to erase the pick of the active
         trace
@@ -592,8 +583,7 @@ class ManualPickMixin:
                                                                  y_coor, "r")
                     self.axes[self.fig_plotted].draw_artist(self.lin)
                     self.canvas.blit(self.axes[self.fig_plotted].bbox)
-# Next trace, away from the shot
-                    self.advanceActiveTrace()
+# The active trace stays the same: only the left / right arrows change it
             elif event.button == 2:
                 if self.active_trace is None:
                     self.searchPick(event.xdata, event.ydata)

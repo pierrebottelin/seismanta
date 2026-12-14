@@ -193,8 +193,8 @@ class Window(CanvasMixin, ZoomMixin, RenderMixin, GatherMixin,
         self.pick_manual_text = "Manual picking module: the red trace is "\
             + "picked, Left/Right keys choose it; left click for pick "\
             + "time, second left click for uncertainty (double click: "\
-            + "2 samples uncertainty), then the next trace away from the "\
-            + "shot is red; central click to erase the pick of the red trace, "\
+            + "2 samples uncertainty), the red trace stays the same; "\
+            + "central click to erase the pick of the red trace, "\
             + "right click to finish; "\
             + "SHFT+left click: accept picks along green line; "\
             + "blue dashed line: air-wave arrivals; "\
