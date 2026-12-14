@@ -4,7 +4,7 @@ The numbering of the files is not contiguous, because several shot were repeated
 
 Several shots had bad trigger timing, triggering too early. In file “file_corrections.dat”, the time corrections are given for recorded files (not shot point numbers!) 6, 7, 8, 9, 11, 14, 18, 21, 25 and 26. In recorded file 23, a wrong shot point number was stored (22 instead of 21). In this copy of the data, the header of Rec_00023.seg2 has been corrected directly (SOURCE_STATION_NUMBER 21, SOURCE_LOCATION 20.000), so no entry in “file_corrections.dat” is needed for it. Note that “file_corrections.dat” itself is not provided with the data. No corrections for specific receivers had to be applied, therefore, no file “receiver_corrections.dat” is present.
 
-Finally, there is a file “picks.dat” containing picks already done by myself and a file “calc_picks.dat” containing calculated picks from a tomography model.
+Picks are not provided: “picks.dat” (your picks), “calc_picks.dat” (calculated times) and the tomography result folders are created when you run SeisManta, and are not stored in git.
 
 To test the program, you should copy all files into a folder which may be different from the program folder. Now, you may first store files file_corrections.dat, picks.dat and calc_picks.dat somewhere else (or change their names), just to see the original data with the wrong arrival times for the above-mentioned files.
 
@@ -34,6 +34,6 @@ Click on File 6 in the right window and see the wrong trigger time:
 
 Stop the program, copy file file_corrections.dat and calc_picks.dat (perhaps also picks.dat) back to the data folder and run again. The trigger time corrections are done, and you may explore the program and do some picking, creating a new file picks.dat. Try also plotting the calculated arrival times.
 
-A tomography using the existing file picks.dat and the default options should give the following image except for the title (which you gave when calling the program for the first time):
+Once all traces are picked, a tomography with the default options should give about the following image except for the title (which you gave when calling the program for the first time):
 ![File_gather](./images/Tomography_screen.PNG)
 

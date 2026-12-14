@@ -10,3 +10,14 @@ pyrefra/utilities/inversion.py
 
 /demo_video/
 line.config
+
+# Picks and tomography results made when running SeisManta (data folders)
+picks.dat
+picks.sgt
+calc_picks.dat
+pick_dist.dat
+pick_status.dat
+picks_backup_*.dat
+*.vtk
+# result folders of the tomography (date-hour, e.g. 20261214-15.05/)
+[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9].[0-9][0-9]/

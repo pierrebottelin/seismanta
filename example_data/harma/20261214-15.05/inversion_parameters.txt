@@ -1,8 +1,0 @@
-maximum_depth: 42.0
-Maximum cell size: 0.0initial_smoothing: 200.0
-smoothing_reduction_factor: 0.800
-Z_smoothing: 0.2
-minimum_initial_velocity: 200.0
-maximum_initial_velocity: 4000.0
-minimum_allowed_velocity: 150.0
-maximum_allowed_velocity: 6000.0
