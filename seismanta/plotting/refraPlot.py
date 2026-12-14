@@ -41,6 +41,7 @@ from .canvas_manager import CanvasMixin, newWindow  # noqa: F401
 from .gathers import GatherMixin
 from .interaction import InteractionMixin
 from .picking_auto import AutoPickMixin
+from .picking_batch import BatchPickMixin
 from .picking_display import PickDisplayMixin
 from .picking_manual import ManualPickMixin
 from .pick_progress import PickProgressMixin
@@ -69,7 +70,7 @@ Ui_MainWindow, QMainWindow = loadUiType(
 
 class Window(CanvasMixin, ZoomMixin, RenderMixin, GatherMixin,
              InteractionMixin, PickDisplayMixin, ManualPickMixin,
-             AutoPickMixin, ProcessingMixin, TraceTableMixin,
+             AutoPickMixin, BatchPickMixin, ProcessingMixin, TraceTableMixin,
              SpectrumTabMixin, PickProgressMixin, T0CorrectionMixin,
              QMainWindow, Ui_MainWindow):
     """

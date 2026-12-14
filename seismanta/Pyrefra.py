@@ -265,6 +265,14 @@ class Main(QtWidgets.QWidget):
             "time 0 of the file (orange shots in the list: pick far from 0)")
         self.window.T0Picks.triggered.connect(self.window.t0FromPicks)
         self.window.Picking.addAction(self.window.T0Picks)
+# Automatic picking of several shots (STA/LTA, correlation)
+        self.window.BatchPicks = QtWidgets.QAction(
+            "Automatic picking on several shots...", self.window)
+        self.window.BatchPicks.setToolTip(
+            "STA/LTA (and correlation) on the chosen shots; the shots are "
+            "then marked with a dot until they are checked")
+        self.window.BatchPicks.triggered.connect(self.window.batchPicking)
+        self.window.Picking.addAction(self.window.BatchPicks)
 # Menu Interpret, after menu Picking
         self.window.interpretMenu = QtWidgets.QMenu("Interpret",
                                                     self.window.menubar)

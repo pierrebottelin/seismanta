@@ -7,6 +7,8 @@ Picking progress in the right panel of the data window:
       receiver): picked traces of this gather (with the % right of the name)
     - orange background of a shot or file whose geophone co-located with
       the shot has a pick far from t = 0 (see t0_correction.py)
+    - dot left of the % of a shot picked automatically, to be checked
+      visually (see picking_batch.py; right click to mark it as checked)
 
 A trace counts as picked if it has at least one pick.
 """
@@ -20,6 +22,9 @@ MINI_BAR = 4                       # height of the bar in the list (pixels)
 FRACTION_ROLE = QtCore.Qt.UserRole + 1
 T0_WARN_ROLE = QtCore.Qt.UserRole + 2
 T0_WARN_COLOR = "#ffb74d"         # orange
+TO_VALIDATE_ROLE = QtCore.Qt.UserRole + 3
+TO_VALIDATE_COLOR = "#e65100"     # dark orange
+DOT = 7                            # diameter of the dot (pixels)
 
 
 def picked_mask(traces):
@@ -73,8 +78,18 @@ class ProgressDelegate(QtWidgets.QStyledItemDelegate):
         painter.setPen(QtGui.QColor("white" if selected else "#555555"))
         text_rect = QtCore.QRect(r.left(), r.top(), r.width() - 6,
                                  r.height() - MINI_BAR - 3)
+        text = f"{100 * frac:.0f} %"
         painter.drawText(text_rect, QtCore.Qt.AlignRight
-                         | QtCore.Qt.AlignVCenter, f"{100 * frac:.0f} %")
+                         | QtCore.Qt.AlignVCenter, text)
+        # automatic picks to be checked: dot left of the percentage
+        if index.data(TO_VALIDATE_ROLE):
+            w = QtGui.QFontMetrics(font).horizontalAdvance(text)
+            x = text_rect.right() - w - DOT - 6
+            y = text_rect.center().y() - DOT // 2 + 1
+            painter.setPen(QtCore.Qt.NoPen)
+            painter.setBrush(QtGui.QColor("white" if selected
+                                          else TO_VALIDATE_COLOR))
+            painter.drawEllipse(x, y, DOT, DOT)
         # mini bar at the bottom of the entry
         bar = QtCore.QRect(r.left() + 4, r.bottom() - MINI_BAR - 1,
                            r.width() - 8, MINI_BAR)
@@ -128,6 +143,8 @@ class PickProgressMixin:
         col.addWidget(lst, stretch=1)
         lay.insertWidget(idx, panel)
         lst.setItemDelegate(ProgressDelegate(lst))
+        lst.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        lst.customContextMenuRequested.connect(self.gatherListMenu)
         self.pick_bar = bar
         self.list_title = title
         self.updatePickProgress()
@@ -157,6 +174,8 @@ class PickProgressMixin:
         lst = self.mplfigs
         warn_files = self.t0WarningFiles() if hasattr(
             self, "t0WarningFiles") else set()
+        to_check = self.toValidate() if hasattr(self, "toValidate") \
+            else set()
         files = np.asarray(traces.file)
         for row in range(lst.count()):
             item = lst.item(row)
@@ -172,6 +191,13 @@ class PickProgressMixin:
                         and item.text().split(" ")[0] in ("Shot", "File")
                         and warn_files & set(files[mask].tolist()))
             item.setData(T0_WARN_ROLE, warn)
+            check = bool(frac is not None and to_check and hasattr(
+                self, "itemShot") and self.itemShot(item.text(), row)
+                in to_check)
+            item.setData(TO_VALIDATE_ROLE, check)
+            if check:
+                tip += ("\nAutomatic picks, to be checked visually "
+                        "(right click: Mark as checked)")
             if warn:
                 tip += ("\nThe geophone at the shot has a pick far from "
                         "t = 0: see Picking > Time 0 from co-located "

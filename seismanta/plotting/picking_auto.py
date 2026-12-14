@@ -125,109 +125,11 @@ class AutoPickMixin:
             """
             Come here if a mouse button has been pressed
             """
-            self.d_time = 0
-# Set some default values explained further up in the explanation of the
-# function
-            if self.main.utilities.filtered:
-                self.umin = 2*self.unc_base*self.data.dt
-            else:
-                self.umin = self.unc_base*self.data.dt
-# If the left mouse button was pressed (manual pick set), come here
-# Search the trace where the pick has been defined
             if event.button == 1:
                 ret = self.searchTrace(event.xdata)
                 if not ret:
                     return
-                trace = self.itrace
-                sht = self.traces.shot[trace]
-                stn = self.traces.receiver[trace]
-# Set the reference time the the pick position
-                time_ref = event.ydata
-                self.time_ref = time_ref
-                print(f"\nshot {sht+1}, receiver {stn+1}, "
-                      + f"picked time {time_ref*1000:0.2f}ms")
-                self.traces.npick[trace] = 1
-                try:
-                    self.traces.pick_times[trace][0] = time_ref
-                    self.traces.pick_times_min[trace][0] = \
-                        self.traces.pick_times[trace][0]-self.umin
-                    self.traces.pick_times_max[trace][0] = \
-                        self.traces.pick_times[trace][0]+self.umin
-                except (KeyError, IndexError, NameError):
-                    self.traces.pick_times[trace].append(time_ref)
-                    self.traces.pick_times_min[trace].append(
-                        self.traces.pick_times[trace][0]-self.umin)
-                    self.traces.pick_times_max[trace].append(
-                        self.traces.pick_times[trace][0]+self.umin)
-                self.n_pick_ref = int(np.round((time_ref-self.data.t0)
-                                               / self.data.dt, 0))
-                trace_ref = self.n_tr
-# Calculate the width of the zone to find maxima in the correlation function
-# For this, search the first maximum behind the manual pick. The distance
-# between the pick and this first maximum is taken as halfwidth of the
-# maximum to be searched (the full width corresponds thus approximately to
-# half a wavelenght of the signal)
-                mapo, _, _, _ = self.main.utilities.min_max(
-                    self.v[trace_ref, self.n_pick_ref:], half_width=10)
-# half_width is distance of next maximum from pickes position in number of
-# samples
-                self.half = max(mapo[0], 10)*2
-                print(f"Half-width: {self.half}")
-                n_ref1 = 0
-                # nd = int(np.round(self.half/self.data.dt, 0))
-                n_ref1 = max(0, self.n_pick_ref-self.half)
-                n_max = self.v.shape[1]
-                n_ref2 = min(self.n_pick_ref+self.half, n_max)
-# tr_ref will contain the "source signal"
-                tr_ref = self.v[trace_ref, n_ref1:n_ref2]
-                self.tr_ref = (tr_ref-np.mean(tr_ref))/np.std(tr_ref)
-                n_ref = len(tr_ref)
-                self.add_samp = n_ref1+n_ref
-                off0 = self.traces.offset[trace]
-                off_ref = off0
-                self.off_ref = abs(off0)
-                dtrac = abs(self.traces.offset[1]-self.traces.offset[0])
-                if self.off_ref > 5.:
-                    vmin = 2000.
-                else:
-                    vmin = 1000.
-                self.shift_samp = int(dtrac/(vmin*self.data.dt))
-                dm = 0
-                dm_last = 0
-# Loop over the traces left of the reference trace
-                if trace_ref > 0:
-                    for i in range(trace_ref-1, -1, -1):
-                        if i < np.array(self.tr, dtype=int).min():
-                            break
-                        ddm = abs(dm-dm_last)
-                        dm_last = dm
-                        off_last = dm
-                        if ddm > 0:
-                            self.shift_samp = ddm
-                        else:
-                            if abs(off0 > 5.):
-                                vmin = 2000.
-                            else:
-                                vmin = 1000.
-                            self.shift_samp = int(dtrac/(vmin*self.data.dt))
-                        dm, off0 = self.search_corr_pick(i, dm, off0)
-                        if dm is None:
-                            dm = dm_last
-                            off0 = off_last
-# Loop over the traces right of the reference trace
-                if trace_ref < self.actual_number_traces:
-                    off0 = off_ref
-                    dm = 0
-                    for i in range(trace_ref+1, self.actual_number_traces):
-                        if i < np.array(self.tr, dtype=int).min():
-                            break
-                        dm_last = dm
-                        off_last = dm
-                        dm, off0 = self.search_corr_pick(i, dm, off0)
-                        if dm is None:
-                            dm = dm_last
-                            off0 = off_last
-
+                self.corrFromReference(self.n_tr, event.ydata)
 # When all traces inside the zoom have been treated, leave the function
                 self.end = True
 # if any other than left button was pressed, cancel correlation picking
@@ -278,6 +180,110 @@ class AutoPickMixin:
         self.setHelp(self.main_text)
         self.traces.storePicks()
         self.main.function = "main"
+
+    def corrFromReference(self, n_ref, time_ref):
+        """
+        Correlation picking of the gather on the screen from one reference
+        pick: trace n_ref (index on the screen) picked at time_ref (s).
+        The signal around the reference pick is correlated with the other
+        traces, going away from the reference trace to both sides.
+        """
+        self.d_time = 0
+# Set some default values explained further up in the explanation of corrPick
+        if self.main.utilities.filtered:
+            self.umin = 2*self.unc_base*self.data.dt
+        else:
+            self.umin = self.unc_base*self.data.dt
+        self.n_tr = n_ref
+        self.itrace = self.actual_traces[n_ref]
+        trace = self.itrace
+        sht = self.traces.shot[trace]
+        stn = self.traces.receiver[trace]
+# Set the reference time the the pick position
+        self.time_ref = time_ref
+        print(f"\nshot {sht+1}, receiver {stn+1}, "
+              + f"picked time {time_ref*1000:0.2f}ms")
+        self.traces.npick[trace] = 1
+        try:
+            self.traces.pick_times[trace][0] = time_ref
+            self.traces.pick_times_min[trace][0] = \
+                self.traces.pick_times[trace][0]-self.umin
+            self.traces.pick_times_max[trace][0] = \
+                self.traces.pick_times[trace][0]+self.umin
+        except (KeyError, IndexError, NameError):
+            self.traces.pick_times[trace].append(time_ref)
+            self.traces.pick_times_min[trace].append(
+                self.traces.pick_times[trace][0]-self.umin)
+            self.traces.pick_times_max[trace].append(
+                self.traces.pick_times[trace][0]+self.umin)
+        self.n_pick_ref = int(np.round((time_ref-self.data.t0)
+                                       / self.data.dt, 0))
+        trace_ref = n_ref
+# Calculate the width of the zone to find maxima in the correlation function
+# For this, search the first maximum behind the manual pick. The distance
+# between the pick and this first maximum is taken as halfwidth of the
+# maximum to be searched (the full width corresponds thus approximately to
+# half a wavelenght of the signal)
+        mapo, _, _, _ = self.main.utilities.min_max(
+            self.v[trace_ref, self.n_pick_ref:], half_width=10)
+# half_width is distance of next maximum from pickes position in number of
+# samples
+        self.half = max(mapo[0], 10)*2
+        print(f"Half-width: {self.half}")
+        n_ref1 = 0
+        # nd = int(np.round(self.half/self.data.dt, 0))
+        n_ref1 = max(0, self.n_pick_ref-self.half)
+        n_max = self.v.shape[1]
+        n_ref2 = min(self.n_pick_ref+self.half, n_max)
+# tr_ref will contain the "source signal"
+        tr_ref = self.v[trace_ref, n_ref1:n_ref2]
+        self.tr_ref = (tr_ref-np.mean(tr_ref))/np.std(tr_ref)
+        n_ref = len(tr_ref)
+        self.add_samp = n_ref1+n_ref
+        off0 = self.traces.offset[trace]
+        off_ref = off0
+        self.off_ref = abs(off0)
+        dtrac = abs(self.traces.offset[1]-self.traces.offset[0])
+        if self.off_ref > 5.:
+            vmin = 2000.
+        else:
+            vmin = 1000.
+        self.shift_samp = int(dtrac/(vmin*self.data.dt))
+        dm = 0
+        dm_last = 0
+# Loop over the traces left of the reference trace
+        if trace_ref > 0:
+            for i in range(trace_ref-1, -1, -1):
+                if i < np.array(self.tr, dtype=int).min():
+                    break
+                ddm = abs(dm-dm_last)
+                dm_last = dm
+                off_last = dm
+                if ddm > 0:
+                    self.shift_samp = ddm
+                else:
+                    if abs(off0 > 5.):
+                        vmin = 2000.
+                    else:
+                        vmin = 1000.
+                    self.shift_samp = int(dtrac/(vmin*self.data.dt))
+                dm, off0 = self.search_corr_pick(i, dm, off0)
+                if dm is None:
+                    dm = dm_last
+                    off0 = off_last
+# Loop over the traces right of the reference trace
+        if trace_ref < self.actual_number_traces:
+            off0 = off_ref
+            dm = 0
+            for i in range(trace_ref+1, self.actual_number_traces):
+                if i < np.array(self.tr, dtype=int).min():
+                    break
+                dm_last = dm
+                off_last = dm
+                dm, off0 = self.search_corr_pick(i, dm, off0)
+                if dm is None:
+                    dm = dm_last
+                    off0 = off_last
 
     def search_corr_pick(self, ntrac, dm, off0):
         """
@@ -450,7 +456,6 @@ class AutoPickMixin:
              + "  <= 1: fraction of the maximum ratio of each trace"],
             ["e", "e", "e", "e"], [2, 100, "y", self.sta_lta_threshold],
             "Sta-Lta parameter input")
-        trig = []
 
         if okButton is False:
             print("Picking cancelled")
@@ -469,7 +474,45 @@ class AutoPickMixin:
             self.main.function = "main"
             return
         self.sta_lta_threshold = threshold
+        _, n_no_trigger, _ = self.staLtaGather(S_time, L_time, threshold,
+                                               visible_flag)
+        if n_no_trigger > 0:
+            print(f"Sta-Lta: threshold not reached on {n_no_trigger} "
+                  + "traces, no pick")
+        self.background = figure.canvas.copy_from_bbox(figure.bbox)
+        self.picksPlot(self.figs[self.fig_plotted],
+                       self.axes[self.fig_plotted])
+        self.Tomography.setEnabled(True)
+        self.PlotPicks.setEnabled(True)
+        self.MovePicks.setEnabled(True)
+        self.main.function = "main"
+        self.traces.storePicks()
+
+    def staLtaGather(self, S_time, L_time, threshold, visible_flag=False):
+        """
+        STA/LTA picks of the traces of the gather on the screen that have no
+        pick yet.
+
+        Parameters
+        ----------
+        S_time, L_time : float
+            Lengths of the short and long windows (s)
+        threshold : float
+            > 1: STA/LTA ratio; <= 1: fraction of the maximum of each trace
+        visible_flag : bool
+            Only the traces visible in the zoom
+
+        Returns
+        -------
+        n_picked : int
+            Number of new picks
+        n_no_trigger : int
+            Number of traces where the threshold is not reached
+        peaks : dict
+            Index on the screen -> maximum STA/LTA ratio of the new picks
+        """
         n_no_trigger = 0
+        peaks = {}
         nsta = int(S_time/self.data.dt)
         nlta = int(L_time/self.data.dt)
         if visible_flag:
@@ -534,18 +577,8 @@ class AutoPickMixin:
             t25 = min(self.data.time[j25], t50-0.0005)
             t75 = max(self.data.time[j75], t50+0.0005)
             self.traces.set_pick(trace, t50, t25, t75)
-            trig.append(t50)
-        if n_no_trigger > 0:
-            print(f"Sta-Lta: threshold not reached on {n_no_trigger} "
-                  + "traces, no pick")
-        self.background = figure.canvas.copy_from_bbox(figure.bbox)
-        self.picksPlot(self.figs[self.fig_plotted],
-                       self.axes[self.fig_plotted])
-        self.Tomography.setEnabled(True)
-        self.PlotPicks.setEnabled(True)
-        self.MovePicks.setEnabled(True)
-        self.main.function = "main"
-        self.traces.storePicks()
+            peaks[i] = float(np.max(trg))
+        return len(peaks), n_no_trigger, peaks
 
     def ampPick(self, data, istart=0, iend=0, half_width=7):
         """
