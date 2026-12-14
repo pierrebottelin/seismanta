@@ -15,19 +15,43 @@ SeisManta is based on **PyRefra** by Hermann Zeyen (Université Paris-Saclay),
 2. **Open Git Bash in that folder**: right-click in the folder and choose **Git Bash Here**.
    The very first time only, let Git Bash use conda: open *Miniforge Prompt* (or
    *Anaconda Prompt*), type `conda init bash`, close it, then open Git Bash.
-3. **Download SeisManta and install it** (copy the lines one by one into Git Bash):
+3. **Download SeisManta** (copy the lines one by one into Git Bash):
 
 ```bash
 git clone https://gitlab.com/pbo_gitlab/teaching/seismology/seismanta.git
 cd seismanta
+```
+
+4. **Create the conda environment from `environment.yml`.** A conda environment is a separate
+   Python installation with exactly the packages SeisManta needs, so it does not interfere with
+   your other software. The file [environment.yml](./environment.yml), in the `seismanta` folder,
+   lists these packages (Python 3.11, numpy, PyQt5, obspy, pgcore...) and gives the environment
+   its name, `seismanta_env`. Still in Git Bash, in the `seismanta` folder:
+
+```bash
 conda env create -f environment.yml
+```
+
+   This downloads and installs the packages (several minutes). Then add pyGIMLi (tomography)
+   without its dependencies: its 3D-viewing dependencies (pyvista, VTK, GTK) break the install
+   on Windows and are not needed here (details at the top of `environment.yml`):
+
+```bash
 conda install -n seismanta_env -c gimli -c conda-forge --no-deps "pygimli>=1.5.4,<1.6"
+```
+
+   Check that the environment exists: `conda env list` must show `seismanta_env`.
+
+5. **Install SeisManta in the environment** (this creates the `seismanta` command):
+
+```bash
 conda activate seismanta_env
 pip install -e . --no-deps
 ```
 
-Why pyGIMLi is installed with `--no-deps`: its 3D-viewing dependencies (pyvista, VTK, GTK)
-break the install on Windows and are not needed here (details in `environment.yml`).
+**Environment problems.** If `environment.yml` changed after a `git pull`, update the
+environment with `conda env update -n seismanta_env -f environment.yml`. To start again from
+scratch, remove it with `conda env remove -n seismanta_env`, then repeat steps 4 and 5.
 
 A mouse with a middle button (or wheel) is strongly recommended. On a touchpad, set a
 three-finger tap as the middle button (Windows: Settings > Bluetooth & devices > Touchpad).
