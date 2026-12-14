@@ -1,8 +1,8 @@
 """
 Picking progress in the right panel of the data window:
 
-    - below the list of gathers, a green bar: picked traces among all traces
-      of the profile (number and %)
+    - above the list of gathers, a green bar: picked traces among all traces
+      of the profile (number and %), then the list title (Shot list...)
     - in the list, a very small bar below every gather name (shot, file,
       receiver): picked traces of this gather (with the % right of the name)
 
@@ -86,7 +86,10 @@ class PickProgressMixin:
     """Progress bars of picking in the right panel of the data window."""
 
     def setupPickProgress(self):
-        """Put the list of gathers and the global bar into one column."""
+        """
+        One column on the right: global picking bar on top, then the title
+        and the list of gathers.
+        """
         lst = self.mplfigs
         lay = self.centralwidget.layout()
         idx = lay.indexOf(lst)
@@ -98,7 +101,6 @@ class PickProgressMixin:
         col = QtWidgets.QVBoxLayout(panel)
         col.setContentsMargins(0, 0, 0, 0)
         col.setSpacing(3)
-        col.addWidget(lst, stretch=1)
         label = QtWidgets.QLabel("Picked traces (profile)")
         label.setStyleSheet("color: #333333;")
         col.addWidget(label)
@@ -112,13 +114,29 @@ class PickProgressMixin:
             f"QProgressBar::chunk {{ background: {PICKED_COLOR}; }}")
         bar.setToolTip("Traces with a pick / all traces of the profile")
         col.addWidget(bar)
+        col.addSpacing(8)
+        title = QtWidgets.QLabel("Shot list")
+        title.setStyleSheet("font-weight: bold; color: #333333;")
+        col.addWidget(title)
+        col.addWidget(lst, stretch=1)
         lay.insertWidget(idx, panel)
         lst.setItemDelegate(ProgressDelegate(lst))
         self.pick_bar = bar
+        self.list_title = title
         self.updatePickProgress()
+
+    def updateListTitle(self):
+        """Title of the list: Shot / File / Receiver list... (gather type)."""
+        title = getattr(self, "list_title", None)
+        lst = self.mplfigs
+        if title is None or lst.count() == 0:
+            return
+        kind = lst.item(0).text().partition(" ")[0]
+        title.setText(f"{kind} list" if kind.isalpha() else "Gather list")
 
     def updatePickProgress(self):
         """Recount the picked traces: global bar and bars of the list."""
+        self.updateListTitle()
         bar = getattr(self, "pick_bar", None)
         traces = getattr(getattr(self, "main", None), "traces", None)
         if bar is None or traces is None or \
