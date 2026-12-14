@@ -21,3 +21,6 @@ picks_backup_*.dat
 *.vtk
 # result folders of the tomography (date-hour, e.g. 20261214-15.05/)
 [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9].[0-9][0-9]/
+# Files written when running SeisManta: semblance velocities, time corrections
+v_semblance.txt
+file_corrections.dat
