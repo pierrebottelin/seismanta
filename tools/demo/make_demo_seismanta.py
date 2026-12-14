@@ -4,7 +4,7 @@ play with the gains, Interpret > Intercept times, Interpret > Time terms >
 Plus-Minus, Interpret > Tomography.
 
 Frames are composited from the app's own windows (widget.grab), so other
-windows on the desktop never appear in the video. The picks of the Example
+windows on the desktop never appear in the video. The picks of the example
 data set (picks.dat) are used as they are.
 
 usage: python tools/demo/make_demo_seismanta.py <frames_dir>
@@ -29,8 +29,9 @@ from PyQt5.QtTest import QTest  # noqa: E402
 FRAMES = Path(sys.argv[1])
 FPS = 15
 STAGE_W, STAGE_H = 1600, 900          # logical pixels
-# Working copy of the Example data, outside the repo (503_seismanta/demo_video)
-WORK = ROOT.parent / "demo_video" / "demo_data"
+# Example data and its working copy (demo_video/ is ignored by git)
+EXAMPLE = ROOT / "example_data" / "fontaines_salees"
+WORK = ROOT / "demo_video" / "demo_data"
 
 QtWidgets.QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
 app = QtWidgets.QApplication(sys.argv)
@@ -47,10 +48,10 @@ app.setWindowIcon(splash.app_icon())
 # --------------------------------------------------------------- data folder
 if WORK.exists():
     shutil.rmtree(WORK)
-shutil.copytree(ROOT / "Example", WORK, ignore=shutil.ignore_patterns(
+shutil.copytree(EXAMPLE, WORK, ignore=shutil.ignore_patterns(
     "images", "README.md", "PyRefra.config"))
-# The Example config is Latin-1: rewritten in UTF-8 (read as UTF-8 here)
-_cfg = (ROOT / "Example" / "PyRefra.config").read_bytes().decode("latin-1")
+# The example config is Latin-1: rewritten in UTF-8 (read as UTF-8 here)
+_cfg = (EXAMPLE / "PyRefra.config").read_bytes().decode("latin-1")
 (WORK / "line.config").write_text(_cfg, encoding="utf-8")
 
 SCREEN = app.primaryScreen()

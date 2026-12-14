@@ -2,7 +2,8 @@
 """
 Offscreen smoke test for seismanta.plotting.refraPlot.Window.
 
-Loads the data set in Example/ (copied to a temporary folder) and exercises the
+Loads the data set in example_data/fontaines_salees/ (copied to a temporary
+folder) and exercises the
 non-interactive plotting, zoom, gain and mute paths. Run with
 
     python tests/smoke_window.py
@@ -198,7 +199,7 @@ def main():
     cwd = os.getcwd()
     work = tempfile.mkdtemp(prefix="pyrefra_smoke_")
     try:
-        shutil.copytree(ROOT / "Example", work, dirs_exist_ok=True)
+        shutil.copytree(ROOT / "example_data" / "fontaines_salees", work, dirs_exist_ok=True)
         failures = run_checks(_load_main(work))
     finally:
         os.chdir(cwd)
