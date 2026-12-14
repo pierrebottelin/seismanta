@@ -8,6 +8,7 @@ Contains the following Class:
 
 import numpy as np
 from PyQt5 import QtWidgets, QtCore
+from .picking_display import PICK_COLOR, PICK_HALF_WIDTH
 
 # Active trace of manual picking: the trace that the next click picks
 ACTIVE_COLOR = "#e00000"
@@ -163,8 +164,8 @@ class ManualPickMixin:
                 self.axes[self.fig_plotted].figure.canvas.draw()
                 self.traces.pick_times[self.itrace][self.ipk] = time_back
                 self.x_c = []
-                self.x_c.append(self.x[self.n_tr]-0.3)
-                self.x_c.append(self.x[self.n_tr]+0.3)
+                self.x_c.append(self.x[self.n_tr]-PICK_HALF_WIDTH)
+                self.x_c.append(self.x[self.n_tr]+PICK_HALF_WIDTH)
                 self.y_c = [time_back, time_back]
                 self.lin, = self.axes[self.fig_plotted].plot(self.x_c,
                                                              self.y_c, "k")
@@ -394,7 +395,7 @@ class ManualPickMixin:
         figure = self.figs[self.fig_plotted]
         self.d_time = 0
         self.keys_held = set()
-        self.pickPlot(self.n_tr, self.itrace, self.ipk, "r")
+        self.pickPlot(self.n_tr, self.itrace, self.ipk, PICK_COLOR)
         nt = np.where(self.tr_plot == self.n_tr)[0][0]
         nt1 = nt
         while True:
@@ -430,8 +431,8 @@ class ManualPickMixin:
 # If move picks is active, plot only horizontal line of pick position
         if self.main.function == "pick_move":
             self.x_c = []
-            self.x_c.append(self.x_plot[nt1]-0.3)
-            self.x_c.append(self.x_plot[nt1]+0.3)
+            self.x_c.append(self.x_plot[nt1]-PICK_HALF_WIDTH)
+            self.x_c.append(self.x_plot[nt1]+PICK_HALF_WIDTH)
             self.y_c = [self.traces.pick_times[trace][self.ipk],
                         self.traces.pick_times[trace][self.ipk]]
 # If change uncertainty is active, plot vertical line of pick,
@@ -555,10 +556,11 @@ class ManualPickMixin:
 # Uncertainty limits are defined by the second click
                     self.traces.set_pick(trace, tpk)
                     npi = 0
-                    x_coor = [self.x[self.n_tr]-0.3, self.x[self.n_tr]+0.3]
+                    x_coor = [self.x[self.n_tr]-PICK_HALF_WIDTH,
+                              self.x[self.n_tr]+PICK_HALF_WIDTH]
                     y_coor = [tpk, tpk]
                     self.lin, = self.axes[self.fig_plotted].plot(
-                        x_coor, y_coor, "r")
+                        x_coor, y_coor, PICK_COLOR)
                     self.axes[self.fig_plotted].draw_artist(self.lin)
                     self.canvas.blit(self.axes[self.fig_plotted].bbox)
                 else:
@@ -579,8 +581,8 @@ class ManualPickMixin:
                     x_coor = [self.x[self.n_tr], self.x[self.n_tr]]
                     y_coor = [self.traces.pick_times_min[trace][npi],
                               self.traces.pick_times_max[trace][npi]]
-                    self.lin, = self.axes[self.fig_plotted].plot(x_coor,
-                                                                 y_coor, "r")
+                    self.lin, = self.axes[self.fig_plotted].plot(
+                        x_coor, y_coor, PICK_COLOR)
                     self.axes[self.fig_plotted].draw_artist(self.lin)
                     self.canvas.blit(self.axes[self.fig_plotted].bbox)
 # The active trace stays the same: only the left / right arrows change it

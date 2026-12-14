@@ -11,11 +11,16 @@ import numpy as np
 from PyQt5 import QtWidgets
 from .canvas_manager import newWindow
 
+# Picked travel times: violet horizontal bar (half length in the units of the
+# x axis, m) and vertical uncertainty bar
+PICK_COLOR = "#8e24aa"
+PICK_HALF_WIDTH = 0.45
+
 
 class PickDisplayMixin:
     """Display and lookup of picks in the data window."""
 
-    def picksPlot(self, fig, ax, col="r"):
+    def picksPlot(self, fig, ax, col=PICK_COLOR):
         """
         Plot all measured picks into the actual gather
         Uses function pickPlot to plot each pick found
@@ -24,7 +29,7 @@ class PickDisplayMixin:
         ----------
         ax:  axes where to plot picks
         col: str
-            color to be used for pcik plot. Default : red ("r")
+            colour of the picks. Default: violet (PICK_COLOR)
 
         Returns
         -------
@@ -42,7 +47,8 @@ class PickDisplayMixin:
                 fil.append(self.traces.file[ntr])
             fil = np.array(fil, dtype=int)
             f_nr = np.unique(fil)
-            cols = ["red", "lime", "blue", "cyan", "yellow", "magenta", "orange"]
+            cols = [PICK_COLOR, "lime", "blue", "cyan", "yellow", "magenta",
+                    "orange"]
             nchar = len(cols[0])
             for c in cols[1:]:
                 nchar = max(nchar, len(c))
@@ -96,8 +102,8 @@ class PickDisplayMixin:
         if self.time_plt_min <= t <= self.time_plt_max:
             if h:
                 x_c = []
-                x_c.append(self.x[i]-0.3)
-                x_c.append(self.x[i]+0.3)
+                x_c.append(self.x[i]-PICK_HALF_WIDTH)
+                x_c.append(self.x[i]+PICK_HALF_WIDTH)
                 y_c = [t, t]
                 self.line, = self.axes[self.fig_plotted].plot(x_c, y_c, col)
 # If plot pick is called before the uncertainty of a travel time has been
@@ -144,7 +150,8 @@ class PickDisplayMixin:
             if len(xd) != 2:
                 continue
             yd = np.asarray(line.get_ydata(), dtype=float)
-            horizontal = np.allclose(xd, [x-0.3, x+0.3]) and\
+            horizontal = np.allclose(
+                xd, [x-PICK_HALF_WIDTH, x+PICK_HALF_WIDTH]) and\
                 np.isclose(yd[0], yd[1])
             vertical = np.allclose(xd, [x, x])
             if horizontal or vertical:
