@@ -89,12 +89,6 @@ class GatherMixin:
             self.main.utilities.filtered = True
         else:
             self.main.utilities.filtered = False
-        try:
-            self.main.utilities.mgr
-        except NameError:
-            pass
-        else:
-            self.Change_colors.setEnabled(True)
         self.updateTraceTable()
 
     def gatherXLimits(self, key=None):
@@ -333,8 +327,6 @@ class GatherMixin:
                         amp=self.amp_plt, traces=self.tr,
                         nt_min=self.nt_mn, nt_max=self.nt_mx,
                         text_x=x_text, text_t=text_t)
-# Change_colors is only meant for plot of tomography result, so deactivate it
-        self.Change_colors.setEnabled(False)
         self.main.function = "main"
 
     def plotDG(self):
@@ -506,8 +498,6 @@ class GatherMixin:
                         amp=self.amp_plt, traces=self.tr,
                         nt_min=self.nt_mn, nt_max=self.nt_mx,
                         text_x="Midpoint position [m]", text_t=text_t)
-# Change_colors is only meant for plot of tomography result, so deactivate it
-        self.Change_colors.setEnabled(False)
         self.main.function = "main"
 
     def plotSG(self, isht=0):
@@ -724,8 +714,6 @@ class GatherMixin:
         #     self.canvas.blit(self.axes[self.fig_plotted].bbox)
         # except:
         #     pass
-# Change_colors is only meant for plot of tomography result, so deactivate it
-        self.Change_colors.setEnabled(False)
         self.main.function = "main"
 
     def plotFG(self, isht=0):
@@ -879,6 +867,4 @@ class GatherMixin:
                         amp=self.amp_plt, traces=self.tr,
                         nt_min=self.nt_mn, nt_max=self.nt_mx,
                         text_x=x_text, text_t=text_t)
-# Change_colors is only meant for plot of tomography result, so deactivate it
-        self.Change_colors.setEnabled(False)
         self.main.function = "main"

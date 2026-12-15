@@ -86,7 +86,6 @@ class Utilities:
         v_nmo
         inversion
             vel_scale
-        invCol
         prepareSOFI2D
         prepareShaVi
         atten_amp
@@ -2952,7 +2951,6 @@ class Utilities:
                     fo.write(f"{self.mesh_coor[i,0]:0.3f} "
                              + f"{self.mesh_coor[i,1]:0.3f} "
                              + f"{e:0.0f}\n")
-            self.window.Change_colors.setEnabled(True)
 # The model for full-waveform inversion (SOFI2D, ShaVi) is written from the
 # menu File of the tomography window
 # Move all files from folder TravelTimeManager to its base folder, the name of
@@ -2987,24 +2985,6 @@ class Utilities:
         return (f"\nA priori ({os.path.basename(self.constraints_file)}): "
                 f"{n_int} interface(s), {n_bh} borehole layer boundary(ies);"
                 f" smoothing across them x {self.interface_weight:g}")
-
-    def invCol(self):
-        """
-
-        Call function Inversion with code 67 (decimal ASCII code for letter
-        "C"). This gives the possibility to change color scale and/or depth
-        scale for plotting of inversion results
-
-        This function is called when "Utilities-> Change colors tomo" or "C"
-        is pressed.
-
-        Returns
-        -------
-        None.
-
-        """
-        self.main.function = "main"
-        self.inversion(code=67)
 
     def prepareSOFI2D(self):
         """

@@ -118,7 +118,6 @@
     <addaction name="separator"/>
     <addaction name="TraceSign"/>
     <addaction name="ChangeSign"/>
-    <addaction name="Change_colors"/>
     <addaction name="Animation"/>
     <addaction name="Attenuation"/>
     <addaction name="Pseudo_velocity"/>
@@ -623,20 +622,6 @@
    </property>
    <property name="shortcut">
     <string>E</string>
-   </property>
-  </action>
-  <action name="Change_colors">
-   <property name="enabled">
-    <bool>false</bool>
-   </property>
-   <property name="text">
-    <string>Change colors tomo</string>
-   </property>
-   <property name="toolTip">
-    <string>Change color scale and depth limit after tomography</string>
-   </property>
-   <property name="shortcut">
-    <string>C</string>
    </property>
   </action>
   <action name="Uncertainty_change">

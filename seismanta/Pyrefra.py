@@ -64,7 +64,6 @@ from signal import signal, SIGINT
 from PyQt5 import QtWidgets, QtCore
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QSlider, QLabel, QRadioButton, QButtonGroup)
-from PyQt5.QtGui import QWindow
 import numpy as np
 import sys
 from .data.files import Files
@@ -287,7 +286,6 @@ class Main(QtWidgets.QWidget):
         self.window.falseCol.triggered.connect(self.utilities.falseColour)
         self.window.TraceSign.triggered.connect(self.window.traceSign)
         self.window.ChangeSign.triggered.connect(self.window.changeSign)
-        self.window.Change_colors.triggered.connect(self.utilities.invCol)
         self.window.Animation.triggered.connect(self.window.animateLine)
         self.window.Attenuation.triggered.connect(self.utilities.atten_amp)
         self.window.Pseudo_velocity.triggered.connect(self.utilities.pseudo)
@@ -461,7 +459,7 @@ class Main(QtWidgets.QWidget):
                                  w.Pseudo_velocity]),
             ("Trace sign", [w.TraceSign, w.ChangeSign]),
             ("Air wave", [w.air_wave, w.define_air_wave]),
-            ("Visualisation", [w.Animation, w.Change_colors]),
+            ("Visualisation", [w.Animation]),
         ])
         section_menu(w.interpretMenu, [
             ("Layered medium", [w.InterceptTimes, w.timeTermMenu]),
@@ -578,20 +576,6 @@ class Main(QtWidgets.QWidget):
                 if self.window.verticalSlider.isVisible() and \
                         event.key() == 16777220:
                     self.window.verticalSlider.setVisible(False)
-# Check whether the letter C has been types in tomography result window
-#       No idea why, but after typing C the first time, the event gets
-#       associated to 2 types of objects, rP.newWindow and PyQt5.QtGui.QWindow
-#       and the dialogue window appears again after plotting the tomography
-#       results with the new settings. Only when the object type is QWindow,
-#       the event should be accepted.
-# This works as long as only one key is pressed (so, do not press SHFT+C),
-# just "c"
-# if event.key() == 67 or event.key() == 16777248:
-        elif event.type() == QtCore.QEvent.KeyRelease and\
-                self.function == "inver":
-            if isinstance(obj, QWindow):
-                if event.key() == 67:
-                    self.utilities.invCol()
         return QtWidgets.QWidget.eventFilter(self, obj, event)
 
     def file_open(self):
