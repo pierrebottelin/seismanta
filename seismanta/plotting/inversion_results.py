@@ -237,17 +237,19 @@ STEPS = [
      "tabs at the same scale (zoom in one tab, the others follow). The "
      "final model is faded where the rays hardly pass."),
 ]
-# Left column as in geoelec-ert: boxes with a blue title, main button blue
+# Left column as in geoelec-ert: boxes with a blue title, main button green
+# (as its "Invert" button)
 LINE = "#c3ccd5"
+RUN_GREEN = "#2e8b3d"
 SIDE_STYLE = (
     f"QGroupBox {{ border: 1px solid {LINE}; border-radius: 4px; "
     "margin-top: 1.4em; padding-top: 4px; }"
     "QGroupBox::title { subcontrol-origin: margin; left: 8px; "
     f"padding: 0 4px; color: {ACCENT}; font-weight: bold; }}"
-    f"QPushButton#primary {{ background: {ACCENT}; color: white; "
-    "font-weight: bold; border: 1px solid #1f4566; border-radius: 3px; "
+    f"QPushButton#primary {{ background: {RUN_GREEN}; color: white; "
+    "font-weight: bold; border: 1px solid #256f32; border-radius: 3px; "
     "padding: 5px 12px; }"
-    "QPushButton#primary:hover { background: #346ca0; }"
+    "QPushButton#primary:hover { background: #256f32; }"
     "QPushButton#primary:disabled { background: #9fb3c6; "
     "border-color: #9fb3c6; }")
 # Mini-terminal with what pyGIMLi prints (as in geoelec-ert)
@@ -257,7 +259,7 @@ TERM_STYLE = ("QPlainTextEdit {{ background: #1e2329; color: #d8dee9; "
 # Default settings of the inversion (see utilities.Utilities._tomo_settings)
 DEFAULT_SETTINGS = {"zmax": 20., "max_cell": 0., "lam": 200.,
                     "optimize_lam": False, "lam_factor": 0.8, "zweight": 0.2,
-                    "max_iter": 0, "v_top": 200., "v_bottom": 4000.,
+                    "max_iter": 10, "v_top": 200., "v_bottom": 4000.,
                     "v_min": 150., "v_max": 6000., "constraints_file": "",
                     "interface_weight": 0.05}
 MODEL_TABS = ["Model", "Ray coverage", "Starting model"]
@@ -386,6 +388,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
     While the inversion runs, step() is the post-step function of pyGIMLi
     and message() shows the other phases. set_result() gives the result.
     """
+    continue_requested = QtCore.pyqtSignal(int)  # signal: number of additional iterations
 
     def __init__(self, data=None, result=None, max_iter=0, fwi=None,
                  save_dir="", settings=None, run=None):
@@ -419,6 +422,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.scale = ColourScale()  # velocity colour scale (models)
         self.auto_lim = (self.scale.vmin, self.scale.vmax)
         self.scale_edited = False   # True once changed in the colour box
+        self._more_ok = False       # True: can run additional iterations
         self.setWindowTitle("Tomography")
         self.resize(1600, 1000)
         self._build_menu()
@@ -645,9 +649,8 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         inner = QtWidgets.QWidget()
         lay = QtWidgets.QVBoxLayout(inner)
         lay.setContentsMargins(0, 6, 0, 0)
-        lay.addWidget(self._hint(STEPS[1][1]))
+        # Run button at the top
         if self.run_fn is not None:
-            self._settings_boxes(lay)
             self.b_run = QtWidgets.QPushButton("▶  Run the inversion")
             self.b_run.setObjectName("primary")
             self.b_run.setToolTip("The picks are read again (changes made "
@@ -655,13 +658,38 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
                                   "account), then the inversion runs.")
             self.b_run.clicked.connect(self._run_clicked)
             lay.addWidget(self.b_run)
+        # Progress bar
         self.prog_bar = QtWidgets.QProgressBar()
         self.prog_bar.setRange(0, 1000)
         self.prog_bar.setTextVisible(False)
         lay.addWidget(self.prog_bar)
+        # Add more iterations widget
+        self.w_more = QtWidgets.QWidget()
+        hl = QtWidgets.QHBoxLayout(self.w_more)
+        hl.setContentsMargins(0, 0, 0, 0)
+        hl.addWidget(QtWidgets.QLabel("Add:"))
+        self.s_more = QtWidgets.QSpinBox()
+        self.s_more.setRange(1, 20)
+        self.s_more.setValue(5)
+        self.s_more.setFixedWidth(52)
+        self.s_more.setToolTip("Number of additional iterations. They start from "
+                               "the final model of the last inversion (same data, "
+                               "same λ and norms); the stop criteria apply.")
+        hl.addWidget(self.s_more)
+        self.b_more = QtWidgets.QPushButton("Run additional iterations")
+        self.b_more.setObjectName("primary")
+        self.b_more.setMinimumWidth(10)
+        self.b_more.clicked.connect(lambda: self.continue_requested.emit(self.s_more.value()))
+        hl.addWidget(self.b_more, 1)
+        self.w_more.setVisible(False)
+        lay.addWidget(self.w_more)
+        # Progress label and settings
         self.prog_label = self._hint("")
         self.prog_label.setTextFormat(QtCore.Qt.RichText)
         lay.addWidget(self.prog_label)
+        lay.addWidget(self._hint(STEPS[1][1]))
+        if self.run_fn is not None:
+            self._settings_boxes(lay)
 # What pyGIMLi prints while it works (its terminal output), last run
         self.l_term = QtWidgets.QLabel("pyGIMLi output:")
         self.l_term.setStyleSheet("color: #52606d;")
@@ -741,6 +769,8 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
             self.b_run.setEnabled(not on)
             self.b_run.setText("⧗  Inversion running..." if on else
                                "▶  Run the inversion")
+        if hasattr(self, "b_more"):
+            self.b_more.setEnabled(not on and self._more_ok)
         self._set_step_status()
 
     def _run_clicked(self):
@@ -778,6 +808,9 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.prog_bar.setValue(0)
         self.smooth_label.setText("")
         self.term_clear()
+        self._more_ok = False
+        if hasattr(self, "w_more"):
+            self.w_more.setVisible(False)
         self._set_running(True)
         self.draw_data_page()
         self.draw_progress_page()
@@ -963,6 +996,10 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         """End of the iterations (the result follows with set_result)."""
         self.prog_bar.setValue(1000)
         self.statusBar().showMessage("Inversion finished: rays and plots...")
+        self._more_ok = True
+        if hasattr(self, "w_more"):
+            self.w_more.setVisible(True)
+            self.b_more.setEnabled(True)
         self._refresh()
 
     def draw_progress_page(self):

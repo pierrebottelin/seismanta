@@ -202,8 +202,9 @@ class Utilities:
         self.smooth = 200
         self.s_fact = 0.8
         self.zSmooth = 0.2
-# maxiter contins the maximum number of iterations allowed (0 = no limit)
-        self.maxiter = 0
+# maxiter contains the maximum number of iterations allowed (0 = automatic
+# stop, no limit); 10 by default
+        self.maxiter = 10
 # vmin and vmax contain the velocities at the top and the bottomof the initial
 # model
         self.vmin = 200
@@ -2451,8 +2452,16 @@ class Utilities:
             fwi={"SOFI2D": self.prepareSOFI2D, "ShaVi": self.prepareShaVi},
             settings=self._tomo_settings(),
             run=lambda s: self.inversion(settings=s))
+        self.w_tomo.continue_requested.connect(self._continue_inversion)
         self.w_tomo.showMaximized()
         self.w_tomo.show_step(1)
+
+    def _continue_inversion(self, n_more):
+        """Run additional iterations (called from tomography window)."""
+        s = self.w_tomo.settings_values()
+        # Update max_iter: add more iterations to current value
+        s["max_iter"] = int(s["max_iter"]) + int(n_more)
+        self.inversion(settings=s)
 
     def inversion(self, code=0, settings=None):
         """
