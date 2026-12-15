@@ -232,19 +232,20 @@ def _header_derived(p, dpr):
     _author(p, x_r+16, 130, PYREFRA_AUTHOR, dpr, width=W-x_r-40)
 
 # Left: this program and its author
-    icon = icon_pixmap(int(round(64*dpr)))
+    size = 124                 # logo of this program, large (transparent
+    icon = icon_pixmap(int(round(size*dpr)))   # margins around the manta)
     icon.setDevicePixelRatio(dpr)
-    p.drawPixmap(QtCore.QPointF(32, 30), icon)
-    tx = 32+64+22
+    p.drawPixmap(QtCore.QPointF(18, 6), icon)
+    tx = 18+size+12
     p.setPen(QtGui.QColor(INK))
     p.setFont(_font(26, True))
-    p.drawText(QtCore.QRectF(tx, 26, x_r-tx-12, 40), LEFT, APP_NAME)
+    p.drawText(QtCore.QRectF(tx, 18, x_r-tx-12, 40), LEFT, APP_NAME)
     p.setFont(_font(10))
     p.setPen(QtGui.QColor(MUTED))
     for k, line in enumerate(["Refraction seismic data treatment,",
                               "interpretation and tomography",
                               f"version {_version()}"]):
-        p.drawText(QtCore.QRectF(tx, 62+17*k, x_r-tx-12, 17), LEFT, line)
+        p.drawText(QtCore.QRectF(tx, 56+17*k, x_r-tx-12, 17), LEFT, line)
     _author(p, 32, 130, DERIVED_AUTHOR, dpr, width=x_r-44)
 
 
