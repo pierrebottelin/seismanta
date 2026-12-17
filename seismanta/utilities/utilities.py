@@ -464,8 +464,8 @@ class Utilities:
 
     def plusMinus(self):
         """
-        Menu Interpret > Time terms > Plus-Minus: plus-minus method (two
-        layers) on a reciprocal pair. Hodochrones already drawn in the
+        Menu Interpret > Time terms > Plus-Minus: plus-minus method (two or
+        three layers) on a reciprocal pair. Hodochrones already drawn in the
         intercept-time window are taken over.
         """
         picks = shot_picks(self.traces, self.geom, self.files)
