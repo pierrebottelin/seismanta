@@ -61,6 +61,22 @@ conda activate seismanta_env
 pip install -e . --no-deps
 ```
 
+**Fast install (classroom, Windows 64 bit).** The file
+[environment_win64_explicit.txt](./environment_win64_explicit.txt) lists the exact packages of a
+working environment, so conda has nothing to solve (the slow part of step 4) and only downloads
+and installs them. In Git Bash, in the `seismanta` folder, instead of steps 4 and 5:
+
+```bash
+conda create -n seismanta_env --file environment_win64_explicit.txt
+conda activate seismanta_env
+pip install -e . --no-deps
+```
+
+Install on a local disk, not on a network home folder (`conda info` shows where environments
+are created; or use `conda create -p D:\seismanta_env ...`). The file is made on Windows 64 bit
+with `conda list -n seismanta_env --explicit > environment_win64_explicit.txt`; make it again
+when `environment.yml` changes.
+
 **Environment problems.** If `environment.yml` changed after a `git pull`, update the
 environment with `conda env update -n seismanta_env -f environment.yml`. To start again from
 scratch, remove it with `conda env remove -n seismanta_env`, then repeat steps 4 and 5.
