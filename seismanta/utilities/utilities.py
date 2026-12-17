@@ -36,6 +36,7 @@ from .intercept_times import shot_picks
 from .output_capture import OutputCapture
 from ..plotting.intercept_window import InterceptTimesWindow
 from ..plotting.plus_minus_window import PlusMinusWindow
+from ..plotting.grm_window import GRMWindow
 from ..plotting.refraPlot import newWindow
 from ..plotting.band_select import select_band
 from ..plotting.inversion_results import (InversionData,
@@ -482,6 +483,31 @@ class Utilities:
         if not win.choose_pair():
             return
         self.w_plus_minus = win
+        win.showMaximized()
+
+    def grm(self):
+        """
+        Menu Interpret > Time terms > GRM: Generalized Reciprocal Method (two
+        layers) on a reciprocal pair. Hodochrones already drawn in the
+        intercept-time or plus-minus window are taken over.
+        """
+        picks = shot_picks(self.traces, self.geom, self.files)
+        if not picks:
+            _ = QtWidgets.QMessageBox.warning(
+                None, "GRM",
+                "No measured picks: pick first arrivals before interpreting.",
+                QtWidgets.QMessageBox.Ok)
+            return
+        branches = {}
+        for name in ("w_intercept", "w_plus_minus"):
+            old = getattr(self, name, None)
+            if old is not None:
+                branches.update(old.branches)
+        win = GRMWindow(picks, dx=self.geom.dx_geo, branches=branches,
+                        picks_source=self._shot_picks)
+        if not win.choose_pair():
+            return
+        self.w_grm = win
         win.showMaximized()
 
     def tauP(self):

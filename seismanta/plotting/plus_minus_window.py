@@ -106,14 +106,16 @@ def _segments(x, mask):
 class PairDialog(QtWidgets.QDialog):
     """Number of layers, and the shots: A, B (mandatory), A', B', C."""
 
-    def __init__(self, picks, tol, chosen=None, n_layers=2, parent=None):
+    def __init__(self, picks, tol, chosen=None, n_layers=2, parent=None,
+                 layer_choices=LAYER_CHOICES,
+                 title="Plus-Minus: layers and shots"):
         super().__init__(parent)
-        self.setWindowTitle("Plus-Minus: layers and shots")
+        self.setWindowTitle(title)
         self.picks = picks
         order = sorted(picks, key=lambda n: (picks[n]["x"], n))
         form = QtWidgets.QFormLayout(self)
         self.layers = QtWidgets.QComboBox()
-        for n in LAYER_CHOICES:
+        for n in layer_choices:
             self.layers.addItem(f"{n} layers ({n-1} interface"
                                 f"{'s' if n > 2 else ''})", n)
         self.layers.setCurrentIndex(max(self.layers.findData(n_layers), 0))
@@ -122,9 +124,12 @@ class PairDialog(QtWidgets.QDialog):
             "segments).\n3 layers: direct wave and two refractors "
             "(hodochrones of 3 segments);\nthe second interface is computed "
             "by layer stripping, with the depth of the first one.")
-        lab = QtWidgets.QLabel("Interpretation in:")
-        lab.setStyleSheet("font-weight: bold;")
-        form.addRow(lab, self.layers)
+        if len(layer_choices) > 1:
+            lab = QtWidgets.QLabel("Interpretation in:")
+            lab.setStyleSheet("font-weight: bold;")
+            form.addRow(lab, self.layers)
+        else:
+            self.layers.setVisible(False)
         form.addRow(QtWidgets.QLabel(
             "A and B: end shots, near the first and last geophones.\n"
             "A', B' (optional): offset shots beyond the ends, for the "
@@ -233,6 +238,8 @@ class PlusMinusWindow(InterceptTimesWindow):
     # picks, coverage, plus / minus terms (the section after them)
     row_weights = (1.6, 0.4, 1.)
     complete = False
+    layer_choices = LAYER_CHOICES       # offered in PairDialog
+    dialog_title = "Plus-Minus: layers and shots"
 
     def __init__(self, picks, dx=1., branches=None, parent=None,
                  picks_source=None):
@@ -335,7 +342,8 @@ class PlusMinusWindow(InterceptTimesWindow):
         if self.current is not None:
             self.cancel_branch()
         dlg = PairDialog(self.picks, self.tol, self.chosen or None,
-                         self.n_layers, self)
+                         self.n_layers, self, self.layer_choices,
+                         self.dialog_title)
         if not dlg.exec_():
             return False
         self.set_layers(dlg.n_layers())

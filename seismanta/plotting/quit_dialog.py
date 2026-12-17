@@ -98,6 +98,10 @@ def save_options(main):
     if w is not None and getattr(w, "result", None) is not None:
         opts.append(("plus_minus", "Plus-Minus interpretation "
                      "(plus_minus_<date>.txt and .png)", True))
+    w = getattr(u, "w_grm", None)
+    if w is not None and getattr(w, "result", None) is not None:
+        opts.append(("grm", "GRM interpretation (grm_<date>.txt and .png)",
+                     True))
     return opts
 
 
@@ -123,6 +127,8 @@ def save_selected(main, keys):
             os.path.join(os.getcwd(), f"intercept_times_{_stamp()}.txt")),
         "plus_minus": lambda: u.w_plus_minus.save(
             os.path.join(os.getcwd(), f"plus_minus_{_stamp()}.txt")),
+        "grm": lambda: u.w_grm.save(
+            os.path.join(os.getcwd(), f"grm_{_stamp()}.txt")),
     }
     for key in keys:
         try:
