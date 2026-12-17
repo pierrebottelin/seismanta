@@ -55,7 +55,7 @@ class BatchPickDialog(QtWidgets.QDialog):
     """Method, parameters, shots and treatment of existing picks."""
 
     def __init__(self, shots, n_picked, n_traces, selected, threshold,
-                 parent=None):
+                 parent=None, sta=20., lta=200., fmin=0., fmax=0.):
         """
         shots: shot numbers (from 1) in the order of the list
         n_picked, n_traces: picked traces and traces of every shot
@@ -72,12 +72,12 @@ class BatchPickDialog(QtWidgets.QDialog):
         form.addRow("Method", self.method)
         self.sta = QtWidgets.QDoubleSpinBox()
         self.sta.setRange(0.1, 1000.)
-        self.sta.setValue(2.)
+        self.sta.setValue(sta)
         self.sta.setSuffix(" ms")
         form.addRow("STA length", self.sta)
         self.lta = QtWidgets.QDoubleSpinBox()
         self.lta.setRange(1., 10000.)
-        self.lta.setValue(100.)
+        self.lta.setValue(lta)
         self.lta.setSuffix(" ms")
         form.addRow("LTA length", self.lta)
         self.threshold = QtWidgets.QDoubleSpinBox()
@@ -88,6 +88,18 @@ class BatchPickDialog(QtWidgets.QDialog):
                                   "fraction of the maximum ratio of each "
                                   "trace")
         form.addRow("Trigger threshold", self.threshold)
+        self.fmin = QtWidgets.QDoubleSpinBox()
+        self.fmin.setRange(0., 10000.)
+        self.fmin.setValue(fmin)
+        self.fmin.setSuffix(" Hz")
+        self.fmin.setToolTip("Band-pass before picking; 0: no low cut")
+        form.addRow("Band-pass low cut (0: none)", self.fmin)
+        self.fmax = QtWidgets.QDoubleSpinBox()
+        self.fmax.setRange(0., 10000.)
+        self.fmax.setValue(fmax)
+        self.fmax.setSuffix(" Hz")
+        self.fmax.setToolTip("Band-pass before picking; 0: no high cut")
+        form.addRow("Band-pass high cut (0: none)", self.fmax)
         lay.addLayout(form)
         lay.addWidget(QtWidgets.QLabel("Shots"))
         self.list = QtWidgets.QListWidget()
@@ -231,7 +243,11 @@ class BatchPickMixin:
         n_traces = [int((sht == s-1).sum()) for s in shots]
         selected = {s for s in shots}
         dlg = BatchPickDialog(shots, n_picked, n_traces, selected,
-                              getattr(self, "sta_lta_threshold", 3.), self)
+                              getattr(self, "sta_lta_threshold", 3.), self,
+                              sta=getattr(self, "sta_lta_sta", 20.),
+                              lta=getattr(self, "sta_lta_lta", 200.),
+                              fmin=getattr(self, "sta_lta_fmin", 0.),
+                              fmax=getattr(self, "sta_lta_fmax", 0.))
         if not dlg.exec_():
             return
         todo = dlg.selectedShots()
@@ -243,6 +259,10 @@ class BatchPickMixin:
         L_time = dlg.lta.value()/1000.
         threshold = dlg.threshold.value()
         self.sta_lta_threshold = threshold
+        self.sta_lta_sta = dlg.sta.value()
+        self.sta_lta_lta = dlg.lta.value()
+        self.sta_lta_fmin = dlg.fmin.value()
+        self.sta_lta_fmax = dlg.fmax.value()
         if replace:
             traces.storePicks()
             if os.path.isfile("picks.dat"):
