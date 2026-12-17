@@ -16,6 +16,10 @@ from matplotlib.figure import Figure
 from datetime import datetime, date
 from PyQt5 import QtCore, QtGui, QtWidgets
 
+# Gain slider: reference amplitude (= default amp_plt) and steps each side
+AMP_SLIDER_REF = 0.6
+AMP_SLIDER_STEPS = 10
+
 
 class HelpLabel(QtWidgets.QLabel):
     """
@@ -334,9 +338,48 @@ class CanvasMixin:
             reset.clicked.connect(self.resetTraceGains)
             lay.addWidget(reset)
             self.reset_gain_btn = reset
+            lay.addSpacing(12)
+            lay.addWidget(QtWidgets.QLabel("Gain:"))
+            lay.addWidget(self.ampSlider())
             self.trace_controls = controls
         self.updateGainButton()
         return controls
+
+    def ampSlider(self):
+        """
+        Slider of the global display gain of all traces (the keys + and -
+        change the same value), created once. One step = a factor sqrt(2),
+        0 = the default amplitude AMP_SLIDER_REF.
+        """
+        sl = getattr(self, "amp_slider", None)
+        if sl is None:
+            sl = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+            sl.setFocusPolicy(QtCore.Qt.NoFocus)
+            sl.setRange(-AMP_SLIDER_STEPS, AMP_SLIDER_STEPS)
+            sl.setFixedWidth(160)
+            sl.setToolTip("Display gain of all traces together (one step: "
+                          "x1.41). Same as the keys + and -;\nthe individual "
+                          "gains (Ctrl + wheel) are kept.")
+            sl.valueChanged.connect(self.setAmpFromSlider)
+            self.amp_slider = sl
+        self.updateAmpSlider()
+        return sl
+
+    def updateAmpSlider(self):
+        """Put the slider on the current global amplitude (no redraw)."""
+        sl = getattr(self, "amp_slider", None)
+        if sl is None:
+            return
+        k = int(round(2.*np.log2(self.amp_plt/AMP_SLIDER_REF)))
+        sl.blockSignals(True)
+        sl.setValue(max(-AMP_SLIDER_STEPS, min(AMP_SLIDER_STEPS, k)))
+        sl.blockSignals(False)
+
+    def setAmpFromSlider(self, k):
+        """Set the global display gain from the slider and redraw."""
+        self.amp_plt = AMP_SLIDER_REF*2.**(k/2.)
+        self.drawNew(True)
+        self.setHelp(self.main_text)
 
     def updateGainButton(self):
         """Enable the reset button only if a trace has its own gain."""

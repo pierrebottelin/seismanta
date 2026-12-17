@@ -2,12 +2,47 @@
 """
 Interactive choice of a frequency band on a spectrum plot.
 
-Contains the following function:
+Contains the following functions:
+    open_spectrum_tab
+    close_spectrum_tab
     select_band
 """
 
+from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg
+from matplotlib.figure import Figure
 from matplotlib.widgets import SpanSelector
 from PyQt5 import QtCore, QtWidgets
+
+
+def open_spectrum_tab(window, title="Filter spectrum"):
+    """
+    Add a tab with its own plot to the tab widget of the data window, show
+    it and return its axes. The seismograms of the "Signal (time)" tab are
+    not touched. close_spectrum_tab removes the tab again.
+    """
+    close_spectrum_tab(window)
+    page = QtWidgets.QWidget()
+    layout = QtWidgets.QVBoxLayout(page)
+    layout.setContentsMargins(0, 0, 0, 0)
+    fig = Figure(layout="constrained")
+    canvas = FigureCanvasQTAgg(fig)
+    layout.addWidget(canvas)
+    window.data_tabs.addTab(page, title)
+    window.data_tabs.setCurrentWidget(page)
+    window.filter_spectrum_page = page
+    return fig.add_subplot()
+
+
+def close_spectrum_tab(window):
+    """Remove the tab made by open_spectrum_tab and go back to the signal."""
+    page = getattr(window, "filter_spectrum_page", None)
+    if page is None:
+        return
+    window.filter_spectrum_page = None
+    tabs = window.data_tabs
+    tabs.setCurrentWidget(window.mplwindow)
+    tabs.removeTab(tabs.indexOf(page))
+    page.deleteLater()
 
 
 class _KeyFilter(QtCore.QObject):

@@ -108,8 +108,8 @@ class GeometryFromHeaders():
         Return [(receiver nr, (x, y, z), shot nr, (x, y, z)), ...] for all
         traces of a SEG2 file
         """
-        from obspy.io.seg2 import seg2
-        st = seg2._read_seg2(name)
+        from .seg2_read import read_seg2
+        st = read_seg2(name)
         head0 = st[0].stats.seg2
         points = []
         for itr, tr in enumerate(st):

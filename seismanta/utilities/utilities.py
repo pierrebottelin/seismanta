@@ -38,7 +38,8 @@ from ..plotting.intercept_window import InterceptTimesWindow
 from ..plotting.plus_minus_window import PlusMinusWindow
 from ..plotting.grm_window import GRMWindow
 from ..plotting.refraPlot import newWindow
-from ..plotting.band_select import select_band
+from ..plotting.band_select import (select_band, open_spectrum_tab,
+                                    close_spectrum_tab)
 from ..plotting.inversion_results import (InversionData,
                                           InversionResult,
                                           InversionResultsWindow)
@@ -1457,6 +1458,16 @@ class Utilities:
 
     def spectrum(self, tr1, tr2):
         """
+        Choose the frequency filter on the spectrum, plotted in a temporary
+        tab of the data window (closed at the end); see _spectrum.
+        """
+        try:
+            return self._spectrum(tr1, tr2)
+        finally:
+            close_spectrum_tab(self.window)
+
+    def _spectrum(self, tr1, tr2):
+        """
         Parameters
         ----------
         tr1 : int
@@ -1543,31 +1554,29 @@ class Utilities:
         Fabs = np.abs(F[0:nf])
         freq = frequencies[:nf]
         fmax = np.max(freq)
-        self.window.drawNew(False)
-        self.window.axes[self.window.fig_plotted].plot(freq, Fabs)
-        self.window.axes[self.window.fig_plotted].set_xlabel("Frequency[Hz]",
-                                                             fontsize=18)
-        self.window.axes[self.window.fig_plotted].set_ylabel(
-            "Amplitude [a.u.]", fontsize=18)
+        ax_sp = open_spectrum_tab(self.window)
+        ax_sp.plot(freq, Fabs, color="#b2182b", lw=1.4)
+        ax_sp.fill_between(freq, Fabs, color="#b2182b", alpha=0.10, lw=0)
+        ax_sp.set_axisbelow(True)
+        ax_sp.grid(True, color="0.8", lw=0.5)
+        ax_sp.set_ylim(bottom=0)
+        for side in ("top", "right"):
+            ax_sp.spines[side].set_visible(False)
+        ax_sp.set_xlabel("Frequency[Hz]", fontsize=18)
+        ax_sp.set_ylabel("Amplitude [a.u.]", fontsize=18)
         if self.window.sg_flag:
             sht = self.traces.shot[tr_spec[0]]
-            self.window.axes[
-                self.window.fig_plotted].set_title(f"Spectrum, shot {sht+1}",
-                                                   fontsize=20)
+            ax_sp.set_title(f"Spectrum, shot {sht+1}", fontsize=20)
         elif self.window.fg_flag:
-            self.window.axes[self.window.fig_plotted].set_title(
-                    f"Spectrum, file {self.window.actual_shot}", fontsize=20)
-
+            ax_sp.set_title(f"Spectrum, file {self.window.actual_shot}",
+                            fontsize=20)
         elif self.window.rg_flag:
             rec = self.traces.receiver[tr_spec[0]]
-            self.window.axes[self.window.fig_plotted].set_title(
-                f"Spectrum, receiver {rec+1}", fontsize=20)
+            ax_sp.set_title(f"Spectrum, receiver {rec+1}", fontsize=20)
         else:
             dist = abs(self.traces.offset[tr_spec[0]])
-            self.window.axes[self.window.fig_plotted].set_title(
-                f"Spectrum, distance {dist:0.1f}", fontsize=20)
-        self.window.axes[self.window.fig_plotted].tick_params(
-            axis='both', labelsize=18)
+            ax_sp.set_title(f"Spectrum, distance {dist:0.1f}", fontsize=20)
+        ax_sp.tick_params(axis='both', labelsize=18)
 
         self.window.setHelp(self.window.spectrum_text)
 # Select the pass band with a span selector (band that may be moved and
@@ -1578,8 +1587,7 @@ class Utilities:
         if self.fmin > 0 or self.fmax > 0:
             initial = (self.fmin if self.fmin > 0 else -0.03*fmax,
                        self.fmax if self.fmax > 0 else 1.03*fmax)
-        xline = select_band(self.window.axes[self.window.fig_plotted],
-                            fmax, initial)
+        xline = select_band(ax_sp, fmax, initial)
         if xline is None:
             print("No filter chosen, filtering cancelled")
             self.window.setHelp(self.window.main_text)

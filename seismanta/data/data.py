@@ -13,6 +13,7 @@ import struct
 import numpy as np
 from PyQt5 import QtWidgets
 from obspy.io.seg2 import seg2
+from .seg2_read import read_seg2
 from obspy.io.segy.core import _read_segy
 from obspy.core.stream import Stream
 from obspy.io.segy.segy import SEGYTraceHeader
@@ -71,7 +72,7 @@ class Data():
             try:
                 if files.file_type == "seg2":
                     try:
-                        self.st.append(seg2._read_seg2(ff))
+                        self.st.append(read_seg2(ff))
 # If trace headers do not contain the keyword "RECEIVER_STATION_NUMBER", define
 #    this value as "CHANNEL NUMBER".
                         if 'RECEIVER_STATION_NUMBER' not in\

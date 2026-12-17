@@ -80,6 +80,8 @@ class ProcessingMixin:
         else:
             self.amp_plt /= np.sqrt(2)
         print("Amp:", self.amp_plt)
+        if hasattr(self, "updateAmpSlider"):
+            self.updateAmpSlider()
         self.drawNew(True)
 # Change help text to self module
         self.setHelp(self.main_text)
