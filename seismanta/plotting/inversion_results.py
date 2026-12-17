@@ -375,6 +375,52 @@ class _Page(QtWidgets.QWidget):
         layout.addWidget(NavigationToolbar(self.canvas, self))
 
 
+class _RunGuard(QtCore.QObject):
+    """
+    Event filter of the application while the inversion runs.
+
+    The inversion runs in the main thread and processEvents() is called after
+    every iteration: without the guard, a click (open the tomography again,
+    other menu of SeisManta, quit) or a window close could delete or rebuild
+    widgets used by the running inversion, and Qt crashes (access violation).
+    Blocked: closing any window, clicks and keys outside the tomography
+    window and outside dialogs (message boxes stay usable). The tomography
+    window itself stays usable (steps, mini-terminal): its run buttons and
+    settings are disabled and its own close is refused (closeEvent).
+    """
+    INPUT = {QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonRelease,
+             QtCore.QEvent.MouseButtonDblClick, QtCore.QEvent.KeyPress,
+             QtCore.QEvent.KeyRelease, QtCore.QEvent.Wheel,
+             QtCore.QEvent.Shortcut, QtCore.QEvent.ShortcutOverride}
+
+    def __init__(self, window):
+        super().__init__()
+        self.window = window
+
+    def _allowed(self, obj):
+        w = obj if isinstance(obj, QtWidgets.QWidget) else None
+        while w is not None:
+            if w is self.window or isinstance(w, QtWidgets.QDialog):
+                return True
+            w = w.parentWidget()
+        return False
+
+    def eventFilter(self, obj, event):
+        kind = event.type()
+        if kind == QtCore.QEvent.Close and event.spontaneous() and \
+                isinstance(obj, QtWidgets.QWidget) and obj.isWindow() and \
+                not isinstance(obj, QtWidgets.QDialog):
+            event.ignore()
+            self.window.busy_message()
+            return True
+        if kind in self.INPUT and isinstance(obj, QtWidgets.QWidget) and \
+                not self._allowed(obj):
+            if kind == QtCore.QEvent.MouseButtonPress:
+                self.window.busy_message()
+            return True
+        return False
+
+
 class InversionResultsWindow(QtWidgets.QMainWindow):
     """
     Tomography window, opened when the inversion starts.
@@ -417,6 +463,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.history = []
         self.misfits = []           # misfit_statistics of every iteration
         self.running = False
+        self.guard = None           # _RunGuard while the inversion runs
         self.diff = None
         self.density = True
         self.scale = ColourScale()  # velocity colour scale (models)
@@ -679,7 +726,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
         self.b_more = QtWidgets.QPushButton("Run additional iterations")
         self.b_more.setObjectName("primary")
         self.b_more.setMinimumWidth(10)
-        self.b_more.clicked.connect(lambda: self.continue_requested.emit(self.s_more.value()))
+        self.b_more.clicked.connect(self._more_clicked)
         hl.addWidget(self.b_more, 1)
         self.w_more.setVisible(False)
         lay.addWidget(self.w_more)
@@ -763,6 +810,7 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
 
     def _set_running(self, on):
         self.running = bool(on)
+        self._set_guard(self.running)
         for w in getattr(self, "settings_boxes", []):
             w.setEnabled(not on)
         if hasattr(self, "b_run"):
@@ -773,6 +821,30 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
             self.b_more.setEnabled(not on and self._more_ok)
         self._set_step_status()
 
+    def _set_guard(self, on):
+        """Install / remove the event filter blocking closes and clicks
+        elsewhere while the inversion runs (see _RunGuard)."""
+        app = QtWidgets.QApplication.instance()
+        if on and self.guard is None and app is not None:
+            self.guard = _RunGuard(self)
+            app.installEventFilter(self.guard)
+        elif not on and self.guard is not None:
+            if app is not None:
+                app.removeEventFilter(self.guard)
+            self.guard = None
+
+    def busy_message(self):
+        self.statusBar().showMessage(
+            "Inversion running: wait until it has finished", 4000)
+
+    def closeEvent(self, event):
+        if self.running:
+            event.ignore()
+            self.busy_message()
+            return
+        self._set_guard(False)
+        super().closeEvent(event)
+
     def _run_clicked(self):
         if self.running or self.run_fn is None:
             return
@@ -782,8 +854,17 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
                 self, "Tomography", "The velocity at the bottom of the "
                 "starting model is smaller than at the surface.")
             return
+        self._call_run(self.run_fn, s)
+
+    def _more_clicked(self):
+        if self.running:
+            return
+        self._call_run(self.continue_requested.emit, self.s_more.value())
+
+    def _call_run(self, fun, arg):
+        """Run the inversion; on error: message, window usable again."""
         try:
-            self.run_fn(s)
+            fun(arg)
         except Exception as error:                       # noqa: BLE001
             import traceback
             traceback.print_exc()
@@ -793,6 +874,10 @@ class InversionResultsWindow(QtWidgets.QMainWindow):
             self.statusBar().showMessage(text)
             if self.term.isVisible():
                 self.term_append(text)
+# Ended without result (early return, or an error in a slot of
+# continue_requested: PyQt does not pass it on to emit): unlock the window
+        if self.running:
+            self._set_running(False)
 
     def start_run(self, data, max_iter=0):
         """A new inversion starts: picks read again, no result any more."""
