@@ -220,6 +220,25 @@ class GatherMixin:
         self.updateTraceTable()
         self.main.function = "main"
 
+    def traceOnGrid(self, ifile, itrace):
+        """
+        Data of one trace on the time grid of the gather on the screen (dt and
+        number of samples of the first file of the gather). A trace of
+        another file, with another sampling interval or length, is
+        interpolated, cut or filled with zeros, so that gathers mixing files
+        (receiver, distance) can be drawn.
+        """
+        tr = self.data.st[ifile][itrace]
+        d = np.asarray(tr.data, dtype=float)
+        ns = self.data.nsamp
+        dt_tr = float(tr.stats.delta)
+        if abs(dt_tr-self.data.dt) > 1e-12:
+            d = np.interp(np.arange(ns)*self.data.dt,
+                          np.arange(len(d))*dt_tr, d, right=0.)
+        if len(d) < ns:
+            d = np.concatenate((d, np.zeros(ns-len(d))))
+        return d[:ns]
+
     def plotReceiver(self, ax, irec):
         """
         Plot receiver gather.
@@ -231,6 +250,9 @@ class GatherMixin:
         irec : int
             Number of receiver to be plotted
         """
+        files_rec = self.traces.rec_pt_dict[irec]["file"]
+        if len(files_rec):
+            self.applyFileSampling(files_rec[0])
         self.time = self.data.t0+np.arange(int(self.data.nsamp))*self.data.dt
         self.x = []
         self.x_off = []
@@ -282,7 +304,7 @@ class GatherMixin:
 # Copy data into array self.v
 # v_set = True means that this work has already been done earlier
             if self.v_set is False:
-                self.v[j, :] = self.data.st[ifile][itrace].data *\
+                self.v[j, :] = self.traceOnGrid(ifile, itrace) *\
                     self.traces.amplitudes[ntr]
                 if self.nt_0 > 0:
                     self.v[j, :] -= \
@@ -412,6 +434,8 @@ class GatherMixin:
         self.actual_dist = dist
 # Search traces having an absolute offset equal to dist
         itraces = np.where(np.abs(self.traces.off_round) == dist)[0]
+        if len(itraces):
+            self.applyFileSampling(self.traces.file[itraces[0]])
 # CDP positions are used as X-coordinate
         indices = np.argsort(self.traces.ncdp[itraces])
         traces = itraces[indices]
@@ -470,7 +494,7 @@ class GatherMixin:
             ifile = self.traces.file[traces[i]]
             itrace = self.traces.trace[traces[i]]
             if self.v_set is False:
-                self.v[i, :] = self.data.st[ifile][itrace].data *\
+                self.v[i, :] = self.traceOnGrid(ifile, itrace) *\
                     self.traces.amplitudes[traces[i]]
                 if self.nt_0 > 0:
                     self.v[i, :] -= np.mean(self.v[i, :self.nt_0])
@@ -573,6 +597,9 @@ class GatherMixin:
 
         """
         sh = self.sh_plot[sh0]
+        first = np.where(self.traces.shot == sh)[0]
+        if len(first):
+            self.applyFileSampling(self.traces.file[first[0]])
         ns = self.data.nsamp
 # Search traces that recorded shot point sh0
         ntraces = len(np.where(self.traces.shot == sh)[0])
@@ -773,6 +800,7 @@ class GatherMixin:
         """
         Plot data of file isht into axis ax
         """
+        self.applyFileSampling(isht)
         self.x = []
         self.x_off = []
         self.x_ori = []

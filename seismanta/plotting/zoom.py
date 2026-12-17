@@ -27,6 +27,39 @@ class ZoomMixin:
         n = int(round((tmax-self.data.t0)/self.data.dt))
         return min(max(n, 1), last)
 
+    def applyFileSampling(self, nf):
+        """
+        Use the sampling interval and the number of samples of file nf for
+        the gather that is going to be drawn (files may differ). The zooms and
+        the time window, stored as sample numbers, are converted so that they
+        keep the same times.
+        """
+        old_dt = self.data.dt
+        if not self.data.setSampling(nf):
+            return
+        ratio = old_dt/self.data.dt
+        last = self.data.nsamp-1
+
+        def convert(n):
+            return int(min(max(round(n*ratio), 0), last))
+        for zoom in self.zooms:
+            zoom[2], zoom[3] = convert(zoom[2]), convert(zoom[3])
+        self.nt_mn, self.nt_mx = convert(self.nt_mn), convert(self.nt_mx)
+        window = getattr(self, "time_window", None)
+        if window is not None:
+            n = self.timeWindowSamples(window)
+            self.zooms[0][2:4] = [0, n]
+            self.zooms[self.i_zooms][2:4] = [0, n]
+            self.nt_mn, self.nt_mx = 0, n
+        self.nt_0 = int(-self.data.t0/self.data.dt)
+        self.time = self.data.time
+        self.time_plt_min = self.data.t0
+        self.time_plt_max = self.data.t0+self.nt_mx*self.data.dt
+        box = getattr(self, "time_window_box", None)
+        if box is not None and box.count() > 0:
+            t_end = self.data.t0+last*self.data.dt
+            box.setItemText(0, f"whole trace ({t_end:.2f} s)")
+
     def initTimeWindow(self):
         """Apply DEFAULT_TIME_WINDOW to the initial zoom (start up)."""
         self.time_window = DEFAULT_TIME_WINDOW

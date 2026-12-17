@@ -51,6 +51,10 @@ class Data():
         self.tmax = 0.
         self.time = np.array([])
         self.nsamp = 0
+# Sampling interval and number of samples of every file (the values above are
+# the smallest interval and the largest number of the data set)
+        self.file_dt = []
+        self.file_nsamp = []
         self.file_corr_dict = {}
         self.receiver_corr_dict = {}
         self.receiver_corr_flag = False
@@ -182,6 +186,8 @@ class Data():
                               + f"{float(self.st[-1][0].stats.delta)}")
                 self.nsamp = max(self.st[-1][0].stats.npts, self.nsamp)
                 self.dt = min(float(self.st[-1][0].stats.delta), self.dt)
+                self.file_dt.append(float(self.st[-1][0].stats.delta))
+                self.file_nsamp.append(int(self.st[-1][0].stats.npts))
                 if len(self.file_corr_dict) > 0 and ifile in\
                         self.file_corr_dict:
                     nsht = self.file_corr_dict[ifile][0]
@@ -251,6 +257,33 @@ class Data():
                 t.detrend('constant')
 # Back up detrended data into array st_ori
         self.st_ori = deepcopy(self.st)
+
+    def setSampling(self, nf):
+        """
+        Make dt, nsamp, tmax and time those of file nf: files of one data set
+        may have different sampling intervals and numbers of samples, and the
+        gather on the screen must be read with its own values.
+
+        Parameters
+        ----------
+        nf : int or None
+            File number (None or unknown: nothing is changed)
+
+        Returns
+        -------
+        bool
+            True if the sampling changed
+        """
+        if nf is None or not 0 <= int(nf) < len(self.file_dt):
+            return False
+        nf = int(nf)
+        dt, nsamp = self.file_dt[nf], self.file_nsamp[nf]
+        if dt == self.dt and nsamp == self.nsamp:
+            return False
+        self.dt, self.nsamp = dt, nsamp
+        self.tmax = dt*nsamp+self.t0
+        self.time = self.t0 + dt*np.arange(nsamp)
+        return True
 
     def getFileCorrections(self):
         """

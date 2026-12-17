@@ -1770,8 +1770,10 @@ class Utilities:
                     t = tr_filt[i]
                     fnr = self.traces.file[t]
                     tnr = self.traces.trace[t]
-                    dat = self.ffilter(self.data.st[fnr][tnr].data, self.fmin,
-                                       self.fmax, self.main.data.dt)
+# The sampling interval is the one of the file of the trace
+                    dat = self.ffilter(
+                        self.data.st[fnr][tnr].data, self.fmin, self.fmax,
+                        float(self.data.st[fnr][tnr].stats.delta))
                     self.data.st[fnr][tnr].data = np.float32(dat)
                     if t in self.main.window.actual_traces:
                         iit = np.where(np.array(

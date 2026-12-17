@@ -56,6 +56,40 @@ def amplitude_spectra(data, dt, taper=0.1):
     return freq, amp
 
 
+def gather_dt(st, files, indices, default):
+    """
+    Sampling interval of the traces on the screen, read from the data of
+    each trace (the interval of the whole data set is the one of the first
+    file only, other files may have another one).
+
+    Parameters
+    ----------
+    st : list of obspy Streams
+        Data of the files
+    files, indices : sequences of int
+        File number and trace number in this file of each trace
+    default : float
+        Value if the interval cannot be read
+
+    Returns
+    -------
+    dt : float
+        Most frequent sampling interval of the traces
+    mixed : bool
+        True if the traces do not all have the same interval
+    """
+    values = []
+    for nf, nt in zip(files, indices):
+        try:
+            values.append(round(float(st[nf][nt].stats.delta), 12))
+        except (IndexError, KeyError, TypeError, AttributeError, ValueError):
+            values.append(default)
+    if not values:
+        return default, False
+    unique, counts = np.unique(values, return_counts=True)
+    return float(unique[np.argmax(counts)]), len(unique) > 1
+
+
 def smooth_spectra(amp, df, width):
     """
     Running mean of the spectra over frequency.
@@ -177,6 +211,12 @@ class SpectrumTabMixin:
             tax = self.axes[self.fig_plotted]
         except (IndexError, TypeError, AttributeError):
             return None
+# A new seismogram canvas made while the FFT tab is on the screen is hidden
+# and still has Qt's default size (640 x 480): lay out its tab first, else
+# the spectra come out very small until the tab is shown once.
+        layout = getattr(self, "mplvl", None)
+        if layout is not None:
+            layout.activate()
         if tc is None or tc.width() < 10 or tc.height() < 10\
                 or fc.width() < 10 or fc.height() < 10:
             return None
@@ -245,7 +285,13 @@ class SpectrumTabMixin:
         n2 = int(self.nt_mx) if self.nt_mx > 0 else v.shape[1]
         n2 = min(max(n2, n1+2), v.shape[1])
         order = np.argsort(x, kind="stable")
-        freq, amp = amplitude_spectra(v[order, n1:n2], self.data.dt)
+# The frequencies follow the sampling interval of the traces shown, not the
+# one of the first file read
+        tr_screen = np.asarray(self.actual_traces, dtype=int)[:len(x)]
+        dt, mixed_dt = gather_dt(
+            self.data.st, np.asarray(self.traces.file)[tr_screen],
+            np.asarray(self.traces.trace)[tr_screen], self.data.dt)
+        freq, amp = amplitude_spectra(v[order, n1:n2], dt)
         df = freq[1]-freq[0] if len(freq) > 1 else 0.
         amp, nsmooth = smooth_spectra(amp, df, self.fft_smooth.value())
         keep = freq <= self.fft_fmax.value()
@@ -287,10 +333,15 @@ class SpectrumTabMixin:
         cb.set_label(label, fontsize=10, labelpad=2)
         self._placeFFTAxes()
         self.fft_canvas.draw_idle()
-        t1 = self.data.t0+n1*self.data.dt
-        t2 = self.data.t0+(n2-1)*self.data.dt
+        t1 = self.data.t0+n1*dt
+        t2 = self.data.t0+(n2-1)*dt
         text = (f"Time window {t1:.3f} to {t2:.3f} s (zoom of the time "
-                f"display), {len(x)} traces, frequency step {df:.2f} Hz")
+                f"display), {len(x)} traces, sampling interval "
+                f"{dt*1000:g} ms (up to {0.5/dt:g} Hz), frequency step "
+                f"{df:.2f} Hz")
+        if mixed_dt:
+            text += (" - WARNING: the traces on the screen do not all have "
+                     "this sampling interval")
         if nsmooth > 1:
             text += (f", smoothed over {nsmooth} bins "
                      f"({nsmooth*df:.1f} Hz, see Advanced)")
