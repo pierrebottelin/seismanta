@@ -651,10 +651,12 @@ class AutoPickMixin:
             dplus = j75-j50
 # Half width of the uncertainty range (dminus <= 0 <= dplus)
             dav = int((dplus-dminus)/2)
-# Search next maximum and go back to near zero crossing
-            alim = self.v[i, j50]*0.1
+# Search next maximum and go back to near zero crossing. The walk is the same
+# for a positive and for a negative first swing (polarity sign sgn)
+            sgn = 1. if self.v[i, j50] >= 0 else -1.
+            alim = abs(self.v[i, j50])*0.1
             for k in range(j50, 0, -1):
-                if self.v[i, k] < alim:
+                if sgn*self.v[i, k] < alim:
                     j50 = k
                     # j25 = k+dminus
                     # j75 = k+dplus
