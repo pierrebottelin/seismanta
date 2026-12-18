@@ -8,6 +8,7 @@ Contains the following function:
 
 import io
 import struct
+import warnings
 
 from obspy.io.seg2 import seg2
 
@@ -39,12 +40,26 @@ def _repaired(name):
     return io.BytesIO(bytes(data))
 
 
+def _read(name):
+    """
+    obspy warns for every file about custom header variables and a DELAY
+    field it does not use for the start time. SeisManta reads DELAY itself
+    (Data.readData), so these two warnings are hidden; others are kept.
+    """
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore", message="Many companies use custom defined SEG2")
+        warnings.filterwarnings(
+            "ignore", message="Non-zero value found in Trace's 'DELAY'")
+        return seg2._read_seg2(name)
+
+
 def read_seg2(name):
     """Read a SEG2 file with obspy, repairing the pointer block size if needed."""
     try:
-        return seg2._read_seg2(name)
+        return _read(name)
     except ValueError:
         fixed = _repaired(name)
         if fixed is None:
             raise
-        return seg2._read_seg2(fixed)
+        return _read(fixed)
