@@ -52,11 +52,6 @@ Contains the following classes:
             on_yes_button_clicked
             on_cancel_button_clicked
 
-    Seg2_Slide
-        With the following functions:
-            __init__
-            updateLabel
-
 """
 
 import os
@@ -282,7 +277,7 @@ class Main(QtWidgets.QWidget):
         self.window.Tomography.triggered.connect(self.utilities.tomography)
         self.window.Checker.triggered.connect(self.utilities.checkerboard)
         self.window.Envelopes.triggered.connect(self.utilities.envel)
-        self.window.TauP.triggered.connect(self.utilities.tauP)
+        self.window.TauP.triggered.connect(self.window.openTauP)
         self.window.falseCol.triggered.connect(self.utilities.falseColour)
         self.window.TraceSign.triggered.connect(self.window.traceSign)
         self.window.ChangeSign.triggered.connect(self.window.changeSign)
@@ -383,8 +378,7 @@ class Main(QtWidgets.QWidget):
 # Actions for menu Filter
         self.window.FrequencyFilter.triggered.connect(self.utilities.filterAll)
         self.window.FiltTrace.triggered.connect(self.utilities.filterTrace)
-        self.window.Air_wave_fk.triggered.connect(self.utilities.airWaveFilter)
-        self.window.Vel_filter.triggered.connect(self.utilities.velocityFilter)
+        self.window.FKFilter.triggered.connect(self.window.openFKFilter)
 # Actions for menu Mute
         self.window.MuteTrace.triggered.connect(self.window.traceMute)
         self.window.MuteAir.triggered.connect(self.window.muteAir)
@@ -590,10 +584,6 @@ class Main(QtWidgets.QWidget):
 # Without modifier by 1 sample
                     else:
                         self.window.changeUnc(-1)
-            elif self.function == "vfilt":
-                if self.window.verticalSlider.isVisible() and \
-                        event.key() == 16777220:
-                    self.window.verticalSlider.setVisible(False)
         return QtWidgets.QWidget.eventFilter(self, obj, event)
 
     def file_open(self):
@@ -800,8 +790,6 @@ class Main(QtWidgets.QWidget):
         if choice in (QuitDialog.SAVE_QUIT, QuitDialog.QUIT):
             self.quitting = True
             print("application finished")
-            if self.utilities.w_tau:
-                self.utilities.w_tau.close()
             if self.utilities.w_env:
                 self.utilities.w_env.close()
             if self.utilities.w_tomo:
@@ -1154,128 +1142,3 @@ class Dialog(QtWidgets.QWidget):
         self.dfinish = True
         self.dbutton = False
         self.close()
-
-
-class Seg2_Slide(QtWidgets.QSlider):
-    """
-    Created on Mon Dec 28 12:50:26 2020
-    @author: Hermann
-    Funtion calls a slider to define cut-off velocity in an f-k spectrum
-    A line indicating the actaul velocity with the value is plotted on the
-    spectrum, following the slider.
-
-    Input:
-        parent class, should be self in the call
-        Initial cut-off velocity [m/s]
-    """
-
-    def __init__(self, parent, pos_ini):
-        super(Seg2_Slide, self).__init__()
-#        vmin = -2000
-        vmin = 0
-        vmax = 2000
-# In this application, the sliding bar is only called from the FK-filter module
-# which is located in the Utility class. Therefore, "parent" is Main.utility.
-        self.main = parent
-        self.fig = self.main.window.fig_plotted
-        self.figure = self.main.window.figs[self.fig]
-# copy background picture
-        self.background = self.figure.canvas.copy_from_bbox(self.figure.bbox)
-        self.ax = self.main.window.axes[self.fig]
-        self.setMouseTracking(True)
-        self.position = pos_ini
-# fmax_plot and kmax_plot are maximum frequency and spatial frequency plotted
-#    in the window. xmax and ymax, as well as x and y are used for plotting the
-#    f-k line of the actual cutting velocity
-        self.xmax = self.main.kmax_plot
-        self.ymax = self.main.fmax_plot
-        y1 = self.xmax*abs(self.position)
-        if y1 <= self.ymax:
-            if self.position > 0:
-                x = [0, self.xmax]
-            else:
-                x = [0, -self.xmax]
-            y = [0, y1]
-        else:
-            x = [0, self.ymax/self.position]
-            y = [0, self.ymax]
-# xt and yt are the positions where to plot the actual velocity value beside
-# the line [x,y]
-        if self.position > 0:
-            xt = x[1]-self.xmax*0.05
-        else:
-            xt = x[1]+self.xmax*0.25
-        yt = y[1]-self.ymax*0.01
-# Plot initial velocity and activate animated line in f-k plot
-        self.line, = self.ax.plot(x, y)
-        self.text = self.ax.text(xt, yt, f"{self.position:0.0f} m/s",
-                                 ha='right', va='top', fontsize='xx-large')
-        self.canvas = self.line.figure.canvas
-        self.axl = self.line.axes
-        self.axl.draw_artist(self.line)
-        self.ax.draw_artist(self.text)
-# Activate slider
-        self.sld = QSlider(Qt.Horizontal, self)
-        self.sld = self.main.window.verticalSlider
-        self.sld.setVisible(True)
-# Set the maximum available cutting velocity to arbitrary 2000 m/s
-        self.sld.setRange(vmin, vmax)
-        self.sld.setValue(int(pos_ini))
-        self.sld.setTickPosition(QSlider.TicksBothSides)
-        self.sld.setTickInterval(100)
-        self.sld.setSingleStep(10)
-        self.sld.setPageStep(100)
-        self.label = QLabel(f"{int(vmin)}", self)
-        self.label.setAlignment(Qt.AlignTop | Qt.AlignHCenter)
-        self.sld.valueChanged.connect(self.updateLabel)
-        self.sld.sliderReleased.connect(self.released)
-
-    def updateLabel(self):
-        """
-        Rewrite label written along the velocity line
-
-        Returns
-        -------
-        None.
-
-        """
-        self.position = self.sld.value()
-# A slider of an earlier call (still connected) has no line on the plot anymore
-        if self.line.axes is None:
-            return
-        self.label.setText(str(self.sld.value()))
-        y1 = self.xmax*abs(self.position)
-        if y1 <= self.ymax:
-            if self.position > 0:
-                x = [0, self.xmax]
-            else:
-                x = [0, self.xmax]
-            y = [0, y1]
-        else:
-            x = [0, self.ymax/self.position]
-            y = [0, self.ymax]
-        if self.position > 0:
-            xt = x[1]-self.xmax*0.05
-        else:
-            xt = x[1]+self.xmax*0.25
-        yt = y[1]-self.ymax*0.01
-        self.text.set_position([xt, yt])
-        self.text.set_text(f"{self.position:0.0f} m/s")
-        self.axl = self.line.axes
-        self.line.set_data(x, y)
-        self.figure.canvas.restore_region(self.background)
-        self.axl.draw_artist(self.line)
-        self.ax.draw_artist(self.text)
-        self.canvas.blit(self.axl.bbox)
-
-    def released(self):
-        """
-        Close slider when mouse button released
-        """
-        for sig, slot in ((self.sld.valueChanged, self.updateLabel),
-                          (self.sld.sliderReleased, self.released)):
-            try:
-                sig.disconnect(slot)
-            except TypeError:
-                pass
-        self.sld.setVisible(False)

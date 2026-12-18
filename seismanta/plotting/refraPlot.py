@@ -28,6 +28,8 @@ Contains the following Class:
         muteBefore, muteAfter, muteTime, traceSign, changeSign
     trace_table.TraceTableMixin: setupTabs, updateTraceTable, fillTraceTable
     spectrum_tab.SpectrumTabMixin: setupSpectrumTab, fillSpectrum
+    taup_tab.TauPMixin: openTauP, fillTauP, closeTauP
+    fk_filter.FKFilterMixin: openFKFilter, fillFKTab, applyFK, closeFKTab
 """
 
 import os
@@ -49,6 +51,8 @@ from .render import RenderMixin
 from .t0_correction import T0CorrectionMixin
 from .trace_processing import ProcessingMixin
 from .spectrum_tab import SpectrumTabMixin
+from .fk_filter import FKFilterMixin
+from .taup_tab import TauPMixin
 from .trace_table import TraceTableMixin
 from .view_state import ViewState, install_state_access
 from .zoom import ZoomMixin
@@ -70,7 +74,8 @@ Ui_MainWindow, QMainWindow = loadUiType(
 class Window(CanvasMixin, ZoomMixin, RenderMixin, GatherMixin,
              InteractionMixin, PickDisplayMixin, ManualPickMixin,
              AutoPickMixin, BatchPickMixin, ProcessingMixin, TraceTableMixin,
-             SpectrumTabMixin, PickProgressMixin, T0CorrectionMixin,
+             SpectrumTabMixin, FKFilterMixin, TauPMixin, PickProgressMixin,
+             T0CorrectionMixin,
              QMainWindow, Ui_MainWindow):
     """
     Data window of PyRefra: plotting, zooming and picking.
@@ -140,7 +145,6 @@ class Window(CanvasMixin, ZoomMixin, RenderMixin, GatherMixin,
 # create a first figure in central widget
         self.fig = Figure()
         self.addMPL(self.fig)
-# Initialize vertical slider as invisible (used in refraData.Utilities.FK_filt)
         self.verticalSlider.setVisible(False)
 # Figs contains a list of all plots (all gathers)
         self.figs.append(self.fig)
@@ -237,9 +241,6 @@ class Window(CanvasMixin, ZoomMixin, RenderMixin, GatherMixin,
             + "adjust it. Band starting left of 0 Hz: no low-cut; ending "\
             + "right of the last frequency: no high-cut. Right click or "\
             + "Enter: accept; Esc: cancel"
-        self.fk_text = "Pull slider left of screen to desired velocity and "\
-            + "release mouse to accept velocity, or simply click on slider "\
-            + "if default velocity is ok."
         self.trace_filter_text = "Click on trace to be filtered"
         self.inver_text = "Inversion results: to return to seismograms click "\
             + "on file in right window; Press C to change color scale and "\

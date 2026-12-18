@@ -26,6 +26,8 @@ class GatherMixin:
             index of the data set to be added, automatically assigned in line
             "self.mplfigs.itemClicked.connect"
         """
+        if getattr(self, "fk_page", None) is not None:
+            self.closeFKTab()
         self.v_set = False
         text = item.text()
 # keep name of plotted data set

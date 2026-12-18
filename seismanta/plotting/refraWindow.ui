@@ -147,8 +147,7 @@
     </property>
     <addaction name="FrequencyFilter"/>
     <addaction name="FiltTrace"/>
-    <addaction name="Air_wave_fk"/>
-    <addaction name="Vel_filter"/>
+    <addaction name="FKFilter"/>
    </widget>
    <widget class="QMenu" name="menuMute">
     <property name="title">
@@ -416,17 +415,6 @@
     <string>A</string>
    </property>
   </action>
-  <action name="Air_wave_fk">
-   <property name="text">
-    <string>Air_wave fk</string>
-   </property>
-   <property name="toolTip">
-    <string>Eliminate air waves by fk-filter</string>
-   </property>
-   <property name="shortcut">
-    <string>Shift+A</string>
-   </property>
-  </action>
   <action name="MuteBefore">
    <property name="text">
     <string>Mute before line</string>
@@ -438,12 +426,12 @@
     <string>L</string>
    </property>
   </action>
-  <action name="Vel_filter">
+  <action name="FKFilter">
    <property name="text">
-    <string>Velocity filter</string>
+    <string>f-k filter</string>
    </property>
    <property name="toolTip">
-    <string>Velocity filter</string>
+    <string>Reject a band of apparent velocities (ground roll, air wave) in the f-k plane</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+V</string>

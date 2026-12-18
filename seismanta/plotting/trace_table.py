@@ -148,6 +148,8 @@ class TraceTableMixin:
                 self.fillTraceTable()
             elif page is self.fft_page:
                 self.fillSpectrum()
+            elif page is getattr(self, "taup_page", None):
+                self.fillTauP()
         except Exception as error:
             print(f"Error filling tab: {error}.")
 

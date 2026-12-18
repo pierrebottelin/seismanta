@@ -466,11 +466,6 @@ class CanvasMixin:
         if self.main.function == "inver":
             fname = f"Inversion_{d1}_{c_time}.png"
             self.figs[-1].savefig(fname)
-        elif self.main.function == "tau_p":
-            tit = self.axes[self.fig_plotted].get_title()
-            tits = tit.split()
-            fname = f"Tau-P_{tits[1]}-{tits[2]}_{d1}_{c_time}.png"
-            self.figs[self.fig_plotted].savefig(fname)
         if self.main.function == "attenuation":
             tit = self.axes[self.fig_plotted].get_title()
             tits = tit.split()
