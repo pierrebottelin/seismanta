@@ -1,0 +1,28 @@
+# Copy of the main branch of the GitLab project (the reference repository)
+# into this GitHub repository. Runs every hour and on demand (Actions >
+# "Mirror GitLab main" > Run workflow). Only main is copied, no tags.
+name: Mirror GitLab main
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch GitLab main and update main here
+        run: |
+          git fetch https://gitlab.com/pbo_gitlab/teaching/seismology/seismanta.git main
+          if [ "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)" ]; then
+            echo "Already up to date"
+          else
+            git push origin FETCH_HEAD:refs/heads/main --force
+          fi
