@@ -1,0 +1,50 @@
+cff-version: 1.2.0
+message: "If you use SeisManta, please cite it as below, and also the papers listed under references."
+title: "SeisManta: refraction seismic data treatment, interpretation and tomography for teaching"
+type: software
+version: "1.0.0"
+date-released: "2026-12-18"
+license: GPL-3.0-or-later
+repository-code: "https://gitlab.com/pbo_gitlab/teaching/seismology/seismanta"
+abstract: >-
+  SeisManta is a teaching software for seismic refraction: reading of SEG2/SEG-Y
+  data, picking, filtering, time-term, plus-minus and GRM interpretation and
+  tomography with pyGIMLi. It is derived from PyRefra by Hermann Zeyen.
+keywords:
+  - seismic refraction
+  - near-surface geophysics
+  - first-arrival picking
+  - tomography
+  - teaching
+authors:
+  - family-names: Bottelin
+    given-names: Pierre
+    affiliation: "Polytech Grenoble, Grenoble INP, Université Grenoble Alpes, ISTerre"
+references:
+  - type: article
+    title: "PyRefra - Refraction seismic data treatment and inversion"
+    authors:
+      - family-names: Zeyen
+        given-names: Hermann
+      - family-names: Léger
+        given-names: Etienne
+    journal: "Computers & Geosciences"
+    volume: 185
+    start: 105556
+    year: 2024
+    doi: "10.1016/j.cageo.2024.105556"
+  - type: article
+    title: "pyGIMLi: An open-source library for modelling and inversion in geophysics"
+    authors:
+      - family-names: Rücker
+        given-names: Carsten
+      - family-names: Günther
+        given-names: Thomas
+      - family-names: Wagner
+        given-names: Florian M.
+    journal: "Computers & Geosciences"
+    volume: 109
+    start: 106
+    end: 123
+    year: 2017
+    doi: "10.1016/j.cageo.2017.07.011"

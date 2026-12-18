@@ -1,3 +1,3 @@
-__version__ = "26.11.2"
+__version__ = "1.0.0"
 # Name of the program shown to the user (window titles, dialogs, reports)
 APP_NAME = "SeisManta"

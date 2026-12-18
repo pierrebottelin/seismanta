@@ -1,0 +1,20 @@
+{
+  "title": "SeisManta: refraction seismic data treatment, interpretation and tomography for teaching",
+  "upload_type": "software",
+  "description": "<p>SeisManta is a teaching software for seismic refraction: reading of SEG2 / SEG-Y data, trace processing and filtering, first-arrival picking (manual, STA/LTA, correlation), intercept-time, plus-minus, time-term and GRM interpretation, and tomography with pyGIMLi.</p><p>It is derived from PyRefra by Hermann Zeyen (Université Paris-Saclay).</p>",
+  "creators": [
+    {
+      "name": "Bottelin, Pierre",
+      "affiliation": "Polytech Grenoble, Grenoble INP, Université Grenoble Alpes, ISTerre"
+    }
+  ],
+  "license": "GPL-3.0-or-later",
+  "version": "1.0.0",
+  "keywords": ["seismic refraction", "near-surface geophysics", "first-arrival picking", "tomography", "teaching"],
+  "related_identifiers": [
+    {"relation": "isSupplementTo", "identifier": "https://gitlab.com/pbo_gitlab/teaching/seismology/seismanta", "scheme": "url"},
+    {"relation": "isDerivedFrom", "identifier": "10.5281/zenodo.10728120", "scheme": "doi"},
+    {"relation": "cites", "identifier": "10.1016/j.cageo.2024.105556", "scheme": "doi"},
+    {"relation": "cites", "identifier": "10.1016/j.cageo.2017.07.011", "scheme": "doi"}
+  ]
+}
