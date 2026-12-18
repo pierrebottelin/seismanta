@@ -27,13 +27,10 @@ The program first asks you for a general title and the geographical direction in
 
 If you switch to file gather instead of shot gather, you will see that the available numbers change from 1 to 34, with a few missing numbers (missing files).
 
-![File_gather](./images/Second_screen_file_gather1.PNG)
 
-Click on File 6 in the right window and see the wrong trigger time:
-![File_gather](./images/Wrong_file6.PNG)
+Click on File 6 in the right window and see the wrong trigger time.
 
 Stop the program, copy file file_corrections.dat and calc_picks.dat (perhaps also picks.dat) back to the data folder and run again. The trigger time corrections are done, and you may explore the program and do some picking, creating a new file picks.dat. Try also plotting the calculated arrival times.
 
-Once all traces are picked, a tomography with the default options should give about the following image except for the title (which you gave when calling the program for the first time):
-![File_gather](./images/Tomography_screen.PNG)
+Once all traces are picked, a tomography with the default options should give a smooth velocity model that increases with depth.
 

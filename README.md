@@ -30,29 +30,48 @@ SeisManta is based on **PyRefra** by Hermann Zeyen (Université Paris-Saclay),
 3. **Download SeisManta** (copy the lines one by one into Git Bash):
 
 ```bash
-git clone https://gitlab.com/pbo_gitlab/teaching/seismology/seismanta.git
+git clone --depth 1 https://gitlab.com/pbo_gitlab/teaching/seismology/seismanta.git
 cd seismanta
 ```
 
-4. **Create the conda environment from `environment.yml`.** A conda environment is a separate
-   Python installation with exactly the packages SeisManta needs, so it does not interfere with
-   your other software. The file [environment.yml](./environment.yml), in the `seismanta` folder,
-   lists these packages (Python 3.11, numpy, PyQt5, obspy, pgcore...) and gives the environment
-   its name, `seismanta_env`. Still in Git Bash, in the `seismanta` folder:
+   `--depth 1` downloads only the latest version, without the history of the project: the
+   download is smaller and faster. `git pull` still works to update. (Drop `--depth 1` if you
+   want the full history, e.g. to contribute.)
+
+4. **Create the conda environment.** A conda environment is a separate Python installation
+   with exactly the packages SeisManta needs, so it does not interfere with your other software.
+   It is called `seismanta_env`. There are two ways to create it; choose one. Both give the same
+   software, and step 5 is the same.
+
+   **Option A: fast install (about 5 minutes, Windows 64 bit only).** The file
+   [environment_win64_explicit.txt](./environment_win64_explicit.txt) lists the exact packages
+   (218, pyGIMLi included) of an environment known to work. conda has nothing to solve (the slow
+   part): it only downloads and installs them. Recommended in the classroom. In Git Bash, in the
+   `seismanta` folder:
+
+```bash
+conda create -n seismanta_env --file environment_win64_explicit.txt
+```
+
+   **Option B: reliable install (about 20 minutes, any system).** The file
+   [environment.yml](./environment.yml) only gives loose constraints (Python 3.11, numpy, PyQt5,
+   obspy, pgcore...). conda solves them and picks versions compatible with your computer, so it
+   also works on macOS and Linux, and on Windows when option A fails (for example a package of
+   the exact list is no longer available). Versions may differ slightly from the tested ones.
+   In Git Bash, in the `seismanta` folder:
 
 ```bash
 conda env create -f environment.yml
-```
-
-   This downloads and installs the packages (several minutes). Then add pyGIMLi (tomography)
-   without its dependencies: its 3D-viewing dependencies (pyvista, VTK, GTK) break the install
-   on Windows and are not needed here (details at the top of `environment.yml`):
-
-```bash
 conda install -n seismanta_env -c gimli -c conda-forge --no-deps "pygimli>=1.5.4,<1.6"
 ```
 
-   Check that the environment exists: `conda env list` must show `seismanta_env`.
+   The second line adds pyGIMLi (tomography) without its dependencies: its 3D-viewing
+   dependencies (pyvista, VTK, GTK) break the install on Windows and are not needed here
+   (details at the top of `environment.yml`).
+
+   Whatever the option, check that the environment exists: `conda env list` must show
+   `seismanta_env`. Install on a local disk, not on a network home folder (`conda info` shows
+   where environments are created; or use `conda create -p D:\seismanta_env ...`).
 
 5. **Install SeisManta in the environment** (this creates the `seismanta` command):
 
@@ -61,25 +80,14 @@ conda activate seismanta_env
 pip install -e . --no-deps
 ```
 
-**Fast install (classroom, Windows 64 bit).** The file
-[environment_win64_explicit.txt](./environment_win64_explicit.txt) lists the exact packages of a
-working environment, so conda has nothing to solve (the slow part of step 4) and only downloads
-and installs them. In Git Bash, in the `seismanta` folder, instead of steps 4 and 5:
-
-```bash
-conda create -n seismanta_env --file environment_win64_explicit.txt
-conda activate seismanta_env
-pip install -e . --no-deps
-```
-
-Install on a local disk, not on a network home folder (`conda info` shows where environments
-are created; or use `conda create -p D:\seismanta_env ...`). The file is made on Windows 64 bit
-with `conda list -n seismanta_env --explicit > environment_win64_explicit.txt`; make it again
-when `environment.yml` changes.
+*Maintainer note:* the fast-install file is made on Windows 64 bit, from an up-to-date
+environment, with `conda list -n seismanta_env --explicit > environment_win64_explicit.txt`.
+Make it again when `environment.yml` changes.
 
 **Environment problems.** If `environment.yml` changed after a `git pull`, update the
 environment with `conda env update -n seismanta_env -f environment.yml`. To start again from
-scratch, remove it with `conda env remove -n seismanta_env`, then repeat steps 4 and 5.
+scratch, remove it with `conda env remove -n seismanta_env`, then repeat steps 4 and 5 (use
+option B if option A failed).
 
 A mouse with a middle button (or wheel) is strongly recommended. On a touchpad, set a
 three-finger tap as the middle button (Windows: Settings > Bluetooth & devices > Touchpad).
@@ -111,13 +119,9 @@ git pull
 
 - [2_Data_preparation.md](./2_Data_preparation.md): file naming conventions and geometry files
   of your own data set.
-- The PyRefra documentation, still valid for the menu entries SeisManta inherited (the
-  SeisManta windows and menus have changed since):
-  [PyRefra_manual.pdf](./doc/PyRefra_manual.pdf) (menu entries and options) and
-  [PyRefra_guide.pdf](./doc/PyRefra_guide.pdf) (how to work with the program, step by step).
-- [1_Installation.md](./1_Installation.md) and [Linux_Installation.md](./Linux_Installation.md):
-  the original PyRefra installation guides, for reference only (SeisManta is installed as
-  above).
+- [SeisManta user manual](./doc/manual/seismanta_manuel.pdf) (in French; LaTeX source in
+  [doc/manual](./doc/manual), build with `latexmk -xelatex seismanta_manuel.tex`): every menu and
+  function, step by step, on the `harma` example.
 
 ## Tests
 

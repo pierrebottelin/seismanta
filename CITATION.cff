@@ -19,6 +19,7 @@ keywords:
 authors:
   - family-names: Bottelin
     given-names: Pierre
+    orcid: "https://orcid.org/0000-0002-3414-1165"
     affiliation: "Polytech Grenoble, Grenoble INP, Université Grenoble Alpes, ISTerre"
 references:
   - type: article

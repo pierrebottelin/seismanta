@@ -24,3 +24,6 @@ picks_backup_*.dat
 # Files written when running SeisManta: semblance velocities, time corrections
 v_semblance.txt
 file_corrections.dat
+
+# Build artefacts (wheel / sdist)
+/dist/
