@@ -137,8 +137,12 @@ Run the tests from the `seismanta` folder.
 Author of SeisManta: **Pierre Bottelin**, Polytech Grenoble, Grenoble-INP, UGA, and ISTerre
 (Institut des Sciences de la Terre).
 
+When using SeisManta, please cite it (permanent DOI, all versions):
+
+> Bottelin, P. (2026). SeisManta. Zenodo. https://doi.org/10.5281/zenodo.25377279
+
 SeisManta is based on **PyRefra** by **Hermann Zeyen** (Université Paris-Saclay),
-doi 10.5281/zenodo.10728121. When using SeisManta, please cite:
+doi 10.5281/zenodo.10728120 (all versions). Please also cite:
 
 > Zeyen, H. and Léger, E. (2024). PyRefra - Refraction seismic data treatment and inversion.
 > *Computers & Geosciences*, 185, 105556. doi:10.1016/j.cageo.2024.105556

@@ -1,0 +1,48 @@
+\chapter{En cas de problème}
+
+\section{Installation}
+
+\begin{longtable}{@{}p{5cm}p{9.5cm}@{}}
+\toprule
+Symptôme & Que faire \\
+\midrule
+\endhead
+\texttt{conda} introuvable dans Git Bash & Ouvrir \emph{Miniforge Prompt}, taper \texttt{conda init bash}, puis rouvrir Git Bash. \\
+\texttt{conda create} très lent & L'environnement est probablement sur un dossier réseau. Voir \texttt{conda info}, puis créer l'environnement sur un disque local avec \texttt{-p}. \\
+L'option A (liste exacte) échoue & Un paquet n'est peut-être plus disponible ou un canal est bloqué par le réseau. Utiliser l'option B (\fichier{environment.yml}). \\
+\textsc{matplotlib} plante au lancement (Windows) & Lancer \texttt{seismanta} depuis l'environnement \emph{activé}, jamais en appelant \texttt{python.exe} directement. \\
+La fenêtre de tomographie ne s'ouvre pas & \textsc{pyGIMLi} est absent : refaire l'installation (option B : ne pas oublier la ligne \texttt{conda install ... pygimli}). \\
+\texttt{git pull} refuse (fichiers modifiés) & \texttt{git checkout -- example\_data}, puis \texttt{git pull}. \\
+\bottomrule
+\end{longtable}
+
+\section{Données}
+
+\begin{longtable}{@{}p{5cm}p{9.5cm}@{}}
+\toprule
+Symptôme & Que faire \\
+\midrule
+\endhead
+Message d'erreur à l'ouverture & Vérifier l'extension (\texttt{.seg2}, \texttt{.sg2}, \texttt{.sgy}, \texttt{.segy}) et le nom : le numéro doit être juste avant le point. \\
+Traces mal placées / offsets faux & Vérifier \fichier{shots.geo} et \fichier{receivers.geo}, les numéros de géophones et de tirs. Corriger les numéros avec \fichier{file\_corrections.dat}. \\
+Une trace a une polarité inversée & \menu{Utilities $\rightarrow$ Change trace sign}, ou \texttt{-1} dans \fichier{receiver\_corrections.dat}. \\
+Les premières arrivées sont décalées de zéro & \menu{Picking $\rightarrow$ Time 0 from co-located geophones...}, ou \texttt{dt} dans \fichier{file\_corrections.dat}. \\
+Message \emph{« All traces are empty »} ou \emph{« No data in ... »} & Le tir ne contient plus de traces visibles : vérifier les mutes (\menu{Revert}) et le choix de la composante. \\
+\bottomrule
+\end{longtable}
+
+\section{Pointé et interprétation}
+
+\begin{longtable}{@{}p{5cm}p{9.5cm}@{}}
+\toprule
+Symptôme & Que faire \\
+\midrule
+\endhead
+\emph{« You did not finish the action ... »} & Un outil est resté actif. Terminer l'action (clic droit en général) puis recommencer. \\
+Le STA/LTA ne pointe rien & Baisser le seuil, vérifier que les traces ne sont pas déjà pointées (elles sont ignorées), ajouter un passe-bande. \\
+J'ai effacé des pointés par erreur & Chercher la sauvegarde \fichier{picks\_backup\_*.dat} (créée avant un remplacement automatique). \menu{Erase all picks} enregistre immédiatement : pas de retour en arrière. \\
+\menu{Plot calculated travel times} n'affiche rien & Aucun fichier \fichier{calc\_picks.dat} : lancer d'abord une inversion. \\
+Le segment d'un hodochrone est refusé & Il doit être plus rapide que le précédent, s'éloigner du tir, et il ne peut pas y en avoir plus de trois. \\
+La tomographie donne un modèle étrange & Contrôler les pointés (\menu{Plot all picks}), augmenter $\lambda$, vérifier les vitesses de départ, et lancer le \menu{Checkerboard test} pour savoir ce qui est résolu. \\
+\bottomrule
+\end{longtable}

@@ -1,0 +1,152 @@
+\chapter{Pointer les premières arrivées}\label{chap:pointe}
+
+Le \emph{pointé} consiste à relever, pour chaque trace, le temps d'arrivée de la première onde réfractée. C'est l'étape la plus importante : toutes les interprétations en dépendent. Le menu \menu{Picking} est organisé en quatre sections :
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{4.2cm}p{10.5cm}@{}}
+\toprule
+Section & Entrées \\
+\midrule
+Picking on this gather & Manual picks, Amplitude picks, STA\_LTA, Correlation picks \\
+Picking on several shots & Automatic picking on several shots..., Time 0 from co-located geophones... \\
+Edit picks & Move Picks, Uncertainty change, Erase all picks \\
+Display and save & Plot all picks, Plot calculated travel times, False colour, Store picks, Store Gimli format \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{pratique}
+Un pointé comprend trois nombres par trace : le \textbf{temps} de l'arrivée, et deux bornes qui encadrent l'\textbf{incertitude}. L'incertitude est ensuite utilisée pour pondérer les données dans la tomographie : soyez honnête sur la qualité de chaque pointé.
+\end{pratique}
+
+\section{Pointé manuel}
+
+\menu{Picking $\rightarrow$ Manual picks} (\touche{M}). C'est la méthode de référence : la plus lente, mais la plus sûre.
+
+\begin{enumerate}
+  \item Zoomez sur les premières arrivées (section~\ref{sec:zoom-pointe}).
+  \item La \textbf{trace active est en rouge}. Au départ, c'est la trace la plus proche du tir. \textbf{Seules les flèches gauche et droite changent la trace active.}
+  \item \textbf{Clic gauche} : place le temps du pointé.
+  \item \textbf{Deuxième clic gauche} : place l'incertitude. Si vous ne faites pas ce deuxième clic, l'incertitude par défaut est de 0,5~ms (arrondie à l'échantillon), doublée sur des données filtrées.
+  \item \touche{Shift} + clic gauche : accepte les pointés le long de la ligne verte en pointillés (gain de temps sur des arrivées alignées).
+  \item \textbf{Clic du milieu} : efface le pointé de la trace active.
+  \item \textbf{Clic droit} : termine le pointé ; il est alors enregistré.
+\end{enumerate}
+
+Les lignes bleues en pointillés indiquent les arrivées de l'onde aérienne, calculées à 345~m/s : elles aident à ne pas confondre une onde aérienne avec une première arrivée. Repointer une trace remplace son pointé.
+
+\capture{7cm}{Pointé manuel : trace active en rouge, pointé et incertitude.}{pointe-manuel}
+
+\subsection{Bien zoomer avant de pointer}\label{sec:zoom-pointe}
+
+Utilisez \menu{Zoom} (\touche{Z}) pour ne garder que la fenêtre de temps des premières arrivées, avec un gain temporel (section~\ref{sec:filtre-freq} et chapitre~\ref{chap:fenetre}). Un pointé fait sur un sismogramme complet est imprécis.
+
+\section{Pointé automatique sur le tir affiché}
+
+\subsection{STA/LTA}
+
+\menu{Picking $\rightarrow$ STA\_LTA} (\touche{Shift+P}) détecte l'arrivée d'énergie : il compare l'énergie moyenne sur une fenêtre courte (STA) à celle d'une fenêtre longue (LTA), et pose le pointé quand le rapport dépasse un seuil. La boîte \emph{Sta-Lta parameter input} propose :
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{4.4cm}p{1.3cm}p{8.4cm}@{}}
+\toprule
+Champ & Défaut & Remarque \\
+\midrule
+Sta length [ms] & 20 & fenêtre courte \\
+Lta length [ms] & 200 & fenêtre longue \\
+Only visible traces (y/n) & y & ne traite que ce qui est à l'écran \\
+Trigger threshold & 3 & supérieur à 1 : rapport STA/LTA ; inférieur ou égal à 1 : fraction du maximum de chaque trace \\
+Band-pass low/high [Hz] & 0 & 0 : pas de filtre ; sinon filtre passe-bande avant détection \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Les traces déjà pointées sont ignorées. Si le tir contient déjà des pointés, le programme demande confirmation avant de les effacer.
+
+\begin{astuce}
+Si trop de pointés sont trop tôt (bruit), augmentez le seuil ou ajoutez un passe-bande autour de la fréquence utile. S'il manque des pointés sur les traces lointaines, diminuez le seuil ou allongez la fenêtre STA.
+\end{astuce}
+
+\subsection{Pointé par corrélation}
+
+\menu{Picking $\rightarrow$ Correlation picks} (\touche{Shift+C}) : cliquez une fois sur une \textbf{trace de référence} bien pointée ; le programme corrèle sa forme d'onde avec celle des traces voisines pour propager le pointé. Clic droit pour annuler. L'incertitude vaut 2 échantillons sur données brutes, 4 sur données filtrées. Si le tir contient déjà des pointés, une confirmation est demandée.
+
+\subsection{Pointé sur amplitude}
+
+\menu{Picking $\rightarrow$ Amplitude picks} (\touche{Ctrl+A}) ouvre la boîte \emph{Amp\_Pick parameter input} : demi-largeur pour le maximum (5), nombre de droites ajustées (3, minimum 2), distance initiale (15~m), longueur du signal (50~ms), vitesse maximale (2000~m/s). Les traces d'amplitude nulle n'obtiennent pas de pointé.
+
+\section{Pointer plusieurs tirs d'un coup}
+
+\menu{Picking $\rightarrow$ Automatic picking on several shots...} permet de lancer le STA/LTA, éventuellement suivi d'une corrélation, sur les tirs de votre choix.
+
+\begin{enumerate}
+  \item Choisissez la \textbf{méthode} : \emph{STA/LTA}, ou \emph{STA/LTA, then correlation from the best STA/LTA pick}. Réglez les paramètres comme ci-dessus.
+  \item Cochez les tirs dans la liste (\emph{Shot N (x / y traces picked)}). Les boutons \emph{All}, \emph{None} et \emph{Not fully picked} facilitent la sélection.
+  \item Choisissez \emph{Keep their picks} (par défaut : les traces déjà pointées sont conservées) ou \emph{Replace their picks}.
+  \item Lancez. Une barre de progression \emph{Automatic picking...} avec un bouton \emph{Stop} s'affiche.
+\end{enumerate}
+
+\begin{attention}
+L'option \emph{Replace their picks} écrase les pointés existants ; un avertissement rouge s'affiche. Avant d'écraser, \seismanta{} crée une sauvegarde \fichier{picks\_backup\_AAAAMMJJ-HHMMSS.dat}.
+\end{attention}
+
+À la fin, les tirs qui ont de nouveaux pointés reçoivent une \textbf{pastille} dans la liste : ils sont \emph{à valider} (\emph{to validate}). Le message final rappelle : \emph{« check them visually, then right click > Mark as checked »}. Un pointé automatique n'est jamais fiable sans relecture !
+
+Dans la liste des tirs, un clic droit propose : \emph{Mark shot N as checked}, \emph{Mark all shots as checked}, \emph{Mark shot N as to validate}. Cet état est conservé dans \fichier{pick\_status.dat}.
+
+\capture{6cm}{Liste des tirs à droite : tirs à valider (pastille orange) et barre de progression du pointé.}{liste-tirs}
+
+\subsection{Suivre l'avancement}
+
+Une barre verte \emph{Picked traces (profile)} indique \emph{n / total (x \%)} pour tout le profil, et chaque tir a son pourcentage et sa mini-barre. Un fond orange signale un problème de temps zéro (section~\ref{sec:t0}).
+
+\section{Corriger le temps zéro}\label{sec:t0}
+
+Le temps zéro d'un fichier est parfois décalé (déclenchement trop tôt ou trop tard). Quand un géophone est placé \emph{exactement au point de tir}, son pointé devrait être à 0.
+
+\menu{Picking $\rightarrow$ Time 0 from co-located geophones...} ouvre \emph{Time 0 from co-located geophones} :
+\begin{itemize}
+  \item un géophone est considéré comme \emph{co-localisé} si son offset est inférieur ou égal à 0,20 fois l'espacement des géophones ;
+  \item un avertissement apparaît (ligne orange) si le pointé du géophone s'écarte de plus de 2~ms de zéro ;
+  \item les boutons \emph{Check rows with a warning}, \emph{Check all possible}, \emph{Uncheck all} sélectionnent les tirs ; \emph{Apply} applique la correction.
+\end{itemize}
+Le pointé du géophone au tir devient le nouveau temps zéro du fichier : les données et les pointés sont décalés en mémoire, et la correction est écrite dans la cinquième colonne de \fichier{file\_corrections.dat}.
+
+\section{Corriger les pointés}
+
+\begin{itemize}
+  \item \menu{Move Picks} (\touche{Ctrl+M}) : cliquez près du pointé à déplacer. \touche{$\uparrow$}/\touche{$\downarrow$} le déplacent d'un échantillon ; avec \touche{Shift}, de 10 échantillons ; avec \touche{Ctrl}, de 1~ms. \touche{$\leftarrow$}/\touche{$\rightarrow$} changent de trace. Clic droit pour terminer.
+  \item \menu{Uncertainty change} (\touche{Shift+U}) : mêmes touches, mais appliquées à la barre d'incertitude.
+  \item \menu{Erase all picks} (\touche{Ctrl+E}) : efface tous les pointés \emph{du tir affiché} (pas des autres tirs).
+\end{itemize}
+
+\begin{attention}
+\menu{Erase all picks} efface les pointés du tir affiché et \textbf{enregistre immédiatement} le résultat dans \fichier{picks.dat}. Utilisez-le en connaissance de cause.
+\end{attention}
+
+\section{Visualiser et contrôler les pointés}
+
+\begin{itemize}
+  \item \menu{Plot all picks} (\touche{Ctrl+P}) : trace tous les pointés (temps en fonction de l'offset, ou du numéro de géophone), colorés selon le sens des rais. La boîte de dialogue \emph{Plot picks} propose \emph{Offset} par défaut. Le graphique est enregistré en \fichier{all\_picks\_offset.png} ou \fichier{all\_picks\_receiver.png}. C'est le meilleur contrôle visuel : des points aberrants ressortent immédiatement.
+  \item \menu{Plot calculated travel times} (\touche{Ctrl+K}) : superpose les temps calculés par une inversion (fichier \fichier{calc\_picks.dat}). Sans ce fichier, rien n'est affiché.
+  \item \menu{False colour} (\touche{Shift+F}) : image en fausses couleurs de trois indicateurs (rouge, vert, bleu, dans l'ordre où vous les cochez).
+\end{itemize}
+
+\subsection{Le tableau des traces}
+
+L'onglet \menu{Table}, à côté de \menu{Signal (time)} et \menu{Signal (FFT)}, liste pour chaque trace : \emph{Picked t}, \emph{Pick unc.}, \emph{Calc. t} (temps calculé), \emph{Residual} (écart pointé--calculé, avec une échelle de couleurs), \emph{Status} (coupée ou inversée) et \emph{File}. Les résidus élevés repèrent les pointés à revoir après une inversion.
+
+\menu{File $\rightarrow$ Save table} écrit ce tableau en CSV (défaut \fichier{table.csv}) pour \emph{This gather (as in the Table tab)}, \emph{All shots}, ou \emph{All shots, picked traces only}.
+
+\section{Enregistrer les pointés}
+
+\begin{itemize}
+  \item \menu{Store picks} (\touche{Ctrl+S}) écrit \fichier{picks.dat} : une ligne par pointé avec \emph{tir récepteur t tmin tmax} (numéros à partir de 1, temps en secondes). Si le fichier est verrouillé (ouvert dans Excel par exemple), une fenêtre propose \emph{Retry} ou \emph{Close}.
+  \item \menu{Store Gimli format} (\touche{Shift+G}) écrit \fichier{picks.sgt} et \fichier{pick\_dist.dat}, le format lu par \textsc{pyGIMLi} pour la tomographie. Les pointés sont moyennés par paire tir--récepteur ; les temps nuls ou négatifs sont ignorés.
+\end{itemize}
+
+\begin{astuce}
+Les pointés sont aussi enregistrés quand vous terminez un pointé manuel (clic droit). Pensez malgré tout à \menu{Store picks} avant de fermer, et copiez \fichier{picks.dat} à part avant une grosse série de modifications.
+\end{astuce}

@@ -1,0 +1,84 @@
+% Préambule du manuel SeisManta (compiler avec xelatex)
+\usepackage{fontspec}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.5cm,headheight=15pt]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{mantablue}{HTML}{0B4F7A}
+\definecolor{mantalight}{HTML}{E6F0F7}
+\definecolor{mantagrey}{HTML}{555555}
+\definecolor{warnred}{HTML}{B03A2E}
+\definecolor{tipgreen}{HTML}{2E7D32}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlist{itemsep=0.2em, topsep=0.3em}
+
+% Titres
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{mantablue}}
+  {\Large\scshape\chaptertitlename\ \thechapter}{0.4em}{\Huge}[\vspace{-0.3em}\titlerule]
+\titleformat{\section}{\normalfont\Large\bfseries\color{mantablue}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{mantablue}}{\thesubsection}{0.8em}{}
+
+% En-têtes
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{mantagrey}SeisManta -- Manuel d'utilisation}
+\fancyhead[R]{\small\color{mantagrey}\leftmark}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% Code et commandes
+\lstset{
+  basicstyle=\ttfamily\small, backgroundcolor=\color{mantalight},
+  frame=single, rulecolor=\color{mantablue!40}, breaklines=true,
+  columns=fullflexible, keepspaces=true, showstringspaces=false,
+  xleftmargin=0.5em, xrightmargin=0.5em}
+\newcommand{\menu}[1]{\textsf{\textbf{#1}}}            % entrée de menu
+\newcommand{\touche}[1]{\tcbox[on line,boxrule=0.4pt,arc=2pt,boxsep=0pt,left=3pt,right=3pt,top=1pt,bottom=1pt,colback=white,colframe=mantagrey]{\small\texttt{#1}}}
+\newcommand{\seismanta}{\textsc{SeisManta}}
+% DOI Zenodo permanent de SeisManta (DOI « concept », valable pour toutes les versions)
+\newcommand{\seismantadoi}{10.5281/zenodo.25377279}
+\newcommand{\chemin}[1]{\menu{#1}}                     % ex. \chemin{Picking $\rightarrow$ STA\_LTA}
+
+% Encadrés
+\newtcolorbox{astuce}{enhanced, breakable, colback=tipgreen!7, colframe=tipgreen,
+  fonttitle=\bfseries, title={Astuce}, left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{attention}{enhanced, breakable, colback=warnred!6, colframe=warnred,
+  fonttitle=\bfseries, title={Attention}, left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{pratique}{enhanced, breakable, colback=mantalight, colframe=mantablue,
+  fonttitle=\bfseries, title={En pratique}, left=6pt,right=6pt,top=4pt,bottom=4pt}
+
+% Emplacement de capture d'écran à remplir : \capture{hauteur}{légende}{nom-du-fichier-futur}
+\newcommand{\capture}[3]{%
+  \begin{figure}[htbp]\centering
+  \begin{tcolorbox}[enhanced, colback=white, colframe=mantagrey!60, boxrule=0.6pt,
+    height=#1, valign=center, halign=center, sharp corners,
+    borderline={0.6pt}{2pt}{mantagrey!60,dashed}]
+    \textcolor{mantagrey}{\small\itshape Capture d'écran à insérer\\[2pt]
+    \texttt{figures/#3.png}}
+  \end{tcolorbox}
+  \caption{#2}\label{fig:#3}
+  \end{figure}}
+% Quand la capture existe, remplacer l'appel \capture par :
+% \begin{figure}[htbp]\centering\includegraphics[width=0.9\linewidth]{figures/NOM.png}\caption{...}\end{figure}
+
+% Césures : permettre de couper les noms de fichiers longs et lisser les paragraphes
+\emergencystretch=3em
+\renewcommand{\_}{\textunderscore\penalty50\hspace{0pt}}
+\newcommand{\fichier}[1]{\texttt{#1}}

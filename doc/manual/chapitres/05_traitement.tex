@@ -1,0 +1,73 @@
+\chapter{Nettoyer les données}\label{chap:traitement}
+
+Avant de pointer, on améliore le rapport signal/bruit. Les outils sont dans les menus \menu{Filter}, \menu{Mute}, \menu{Utilities} et \menu{Revert}.
+
+\begin{pratique}
+Règle d'or : \textbf{ne filtrez pas plus que nécessaire}. Un filtre trop sévère décale ou déforme les premières arrivées. Les pointés faits sur des données filtrées ont par défaut une incertitude doublée. Si un résultat vous surprend, utilisez \menu{Revert} pour revenir aux données d'origine.
+\end{pratique}
+
+\section{Filtrer en fréquence}\label{sec:filtre-freq}
+
+\menu{Filter $\rightarrow$ Frequency} (\touche{Ctrl+F}) :
+\begin{enumerate}
+  \item un onglet avec le \textbf{spectre} d'amplitude s'ouvre ;
+  \item tracez à la souris la \textbf{bande de fréquences} à conserver ;
+  \item dans la boîte de dialogue, vérifiez les fréquences de coupure basse (\emph{Low-cut frequency}) et haute (\emph{High-cut frequency}) ;
+  \item cochez \emph{Apply to all shots} pour appliquer le même filtre à tous les tirs.
+\end{enumerate}
+Le filtre est un passe-bande à phase nulle, d'ordre 8 : il ne décale pas les arrivées dans le temps.
+
+\menu{Filter $\rightarrow$ Frequency filter single trace} (\touche{Ctrl+1}) filtre une seule trace : cliquez sur la trace à filtrer.
+
+\capture{6cm}{Onglet du spectre avec la bande de fréquences choisie.}{filtre-frequence}
+
+\section{Filtre f-k}
+
+Le filtre f-k rejette une \textbf{bande de vitesses apparentes} dans le plan fréquence--nombre d'onde. Il sert à retirer les ondes de surface (\emph{ground roll}) et l'onde aérienne, qui masquent les premières arrivées.
+
+\menu{Filter $\rightarrow$ f-k filter} (\touche{Ctrl+V}) ouvre un onglet avec :
+\begin{itemize}
+  \item \emph{Reject from [m/s]} : bande de vitesses à rejeter ; deux préréglages : \emph{Ground roll} (0 à 250~m/s) et \emph{Air wave} (250 à 450~m/s) ;
+  \item \emph{edge [\%]} : adoucissement des bords de la bande (15~\% par défaut) ;
+  \item \emph{f max [Hz]} : fréquence maximale affichée (300~Hz par défaut) ;
+  \item les boutons \emph{Apply} : \emph{This shot} ou \emph{All shots}.
+\end{itemize}
+
+\begin{attention}
+Le filtre f-k suppose un espacement régulier des géophones et un même échantillonnage pour tous les tirs. Le programme avertit si ce n'est pas le cas : ne forcez pas, car le résultat serait faux.
+\end{attention}
+
+\section{Couper des traces : le menu Mute}
+
+\begin{itemize}
+  \item \menu{Mute/recover trace} (\touche{Ctrl+T}) : cliquez près d'une trace pour la couper (\emph{mute}) ou la rétablir ; clic droit pour terminer. À faire pour les géophones défectueux ou bruyants.
+  \item \menu{Mute air wave} (\touche{A}) : coupe l'onde aérienne, calculée avec une vitesse de 340~m/s, sur $\pm 10$~ms, avec un adoucissement de 3~ms.
+  \item \menu{Mute before line} (\touche{L}) : dessinez une ligne brisée ; tout ce qui est \emph{avant} la ligne (au-dessus) est coupé. Clic droit pour terminer. Utile pour effacer le bruit avant les premières arrivées.
+  \item \menu{Mute after line} (\touche{Shift+L}) : même chose pour ce qui est \emph{après} la ligne.
+\end{itemize}
+
+\section{Corriger la polarité}
+
+\begin{itemize}
+  \item \menu{Utilities $\rightarrow$ Change trace sign} (\touche{I}) : cliquez sur les traces à inverser, clic droit pour terminer. Pour un géophone branché à l'envers.
+  \item \menu{Utilities $\rightarrow$ Change sign} (\touche{Ctrl+I}) : inverse toutes les traces.
+\end{itemize}
+
+\section{Outils d'analyse du menu Utilities}
+
+\begin{itemize}
+  \item \menu{Envelopes} (\touche{E}) : enveloppe de Hilbert et sa dérivée seconde ; écrit \fichier{envNNNNN.asc}. Grisé tant qu'aucun tir n'est chargé.
+  \item \menu{Tau\_P} (\touche{Shift+T}, niveau Master~1) : ouvre un onglet \emph{Tau-P}. Choix de la somme (\emph{Semblance}, \emph{Envelope stack}, \emph{Stack}), de l'axe (vitesse ou lenteur), de $v_{\min}$ (100~m/s), $v_{\max}$ (3100~m/s), $\tau_{\max}$, d'une fenêtre de 5~ms. Refusé pour les vues en distance.
+  \item \menu{Attenuation} (\touche{Q}) : ajuste la décroissance de l'amplitude de chaque côté du tir et en déduit un facteur de qualité $Q$.
+  \item \menu{Pseudo-velocities} (\touche{V}) : profil de pseudo-vitesses ; le programme demande s'il s'agit d'une configuration VSP.
+  \item \menu{Air wave visualization} (\touche{Ctrl+W}) : superpose des droites d'onde aérienne. La molette change la vitesse de 3~m/s ; un clic gauche enregistre dans \fichier{air-arrivals.dat}.
+  \item \menu{Define air-wave parameters} (\touche{Ctrl+D}) : paramètres de la détection de l'onde aérienne : fréquence de coupure basse 1000~Hz, vitesse 340~m/s, fenêtre 20~ms, offset minimal 5~m.
+\end{itemize}
+
+\section{Revenir en arrière : le menu Revert}
+
+\begin{itemize}
+  \item \menu{Revert to original (this shot)} : annule les filtres et les mutes du tir affiché.
+  \item \menu{Revert to original (all shots)} : annule les filtres et les mutes de tous les tirs.
+\end{itemize}
+Un message d'avertissement demande confirmation (\emph{Ok} / \emph{Cancel}). \textbf{Vos pointés sont conservés.}

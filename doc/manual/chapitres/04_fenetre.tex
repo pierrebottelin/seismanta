@@ -1,0 +1,95 @@
+\chapter{La fenêtre principale}\label{chap:fenetre}
+
+\section{Ouvrir des données}
+
+\begin{enumerate}
+  \item Lancez \seismanta{} depuis votre dossier de données (chapitre~\ref{chap:installation}).
+  \item \menu{File $\rightarrow$ Choose data files} (\touche{Ctrl+O}) ouvre le sélecteur de fichiers. Les filtres proposés sont \texttt{seg2} (\texttt{*.seg2}, \texttt{*.sg2}), \texttt{segy} (\texttt{*.sgy}, \texttt{*.segy}) et tous les fichiers. Sélectionnez tous les tirs d'un coup.
+  \item \seismanta{} demande le \textbf{nom du profil} (titre des figures) et la \textbf{direction géographique du début du profil}. Ces réponses sont enregistrées pour la fois suivante.
+  \item Si \fichier{shots.geo} ou \fichier{receivers.geo} manquent, le programme propose de les créer à partir des en-têtes.
+\end{enumerate}
+
+\capture{6cm}{Ouverture des fichiers de données (\menu{File $\rightarrow$ Choose data files}).}{ouvrir-fichiers}
+
+\section{Se repérer dans la fenêtre}
+
+La fenêtre principale contient :
+\begin{itemize}
+  \item une \textbf{barre de menus} : \menu{File}, \menu{Display}, \menu{Utilities}, \menu{Picking}, \menu{Filter}, \menu{Mute}, \menu{Revert} et \menu{Interpret} (ce dernier est surligné en bleu : c'est lui qui contient les méthodes d'interprétation) ;
+  \item la \textbf{zone de tracé}, avec les sismogrammes du tir courant ;
+  \item la \textbf{liste de droite} : un clic sur un jeu de données l'affiche ; elle indique aussi l'avancement du pointé (voir chapitre~\ref{chap:pointe}) ;
+  \item un \textbf{curseur de gain} (\emph{Gain}) dans la barre d'outils ;
+  \item des onglets : \menu{Signal (time)}, \menu{Signal (FFT)}, \menu{Table} (tableau des traces), et d'autres ouverts par les outils (Tau-P, f-k...).
+\end{itemize}
+
+\capture{7cm}{La fenêtre principale : menus, zone de tracé, liste des tirs à droite, curseur de gain.}{fenetre-principale}
+
+\begin{pratique}
+Les touches \touche{+} et \touche{-} (pavé numérique compris) changent le \textbf{gain global} de l'affichage. Les flèches \touche{$\leftarrow$} et \touche{$\rightarrow$} déplacent la fenêtre de zoom (uniquement quand vous êtes zoomé). \touche{X} active ou coupe l'affichage du numéro de la trace sous la souris.
+\end{pratique}
+
+\section{Choisir la représentation : le menu Display}
+
+Les mêmes données peuvent se regarder de plusieurs façons. Chaque représentation répond à une question différente.
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{3.6cm}c p{8cm}@{}}
+\toprule
+Entrée & Touche & À utiliser pour \\
+\midrule
+\menu{Shot gather} & \touche{S} & voir \emph{tous les enregistrements d'un même point de tir} : c'est la vue de travail normale pour pointer. \\
+\menu{Plot data of one file} & \touche{F} & voir le contenu d'\emph{un seul fichier}, même si un point de tir est enregistré dans plusieurs fichiers. \\
+\menu{Receiver gather} & \touche{R} & voir \emph{un géophone} pour tous les tirs : utile pour détecter un géophone défectueux ou une polarité inversée. \\
+\menu{Distance gather} & \touche{D} & trier les traces par distance tir--géophone (offset) : vue de contrôle de la cohérence du profil. \\
+\menu{Choose component} & \touche{G} & choisir la composante du géophone (V, E, N...) ; l'option \emph{ALL} affiche toutes les composantes. \\
+\menu{Phase-angles} & \touche{Alt+H} & angles de phase pour des données 2C ou 3C (nécessite plusieurs composantes). \\
+\menu{Toggle x-axis by offset/number} & \touche{N} & basculer l'axe horizontal entre l'offset en mètres et le numéro de trace. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\capture{6cm}{Le même tir en vue \menu{Shot gather} et en vue \menu{Distance gather}.}{gathers}
+
+\subsection{Zoomer}
+
+\begin{itemize}
+  \item \menu{Zoom} (\touche{Z}) : dessinez un rectangle à la souris sur la zone à agrandir.
+  \item \menu{Zoom in} (\touche{Shift+Z}) : niveau de zoom supérieur suivant.
+  \item \menu{Zoom out} (\touche{Ctrl+Z}) : revenir d'un niveau.
+  \item \menu{Zoom initial} (\touche{Alt+Z}) : revenir à la vue complète.
+\end{itemize}
+Le zoom est refusé si la zone est trop petite (moins de 10 échantillons ou moins de deux espacements de géophones).
+
+\subsection{Régler l'amplitude : normalisation et gains}
+
+Les amplitudes sismiques décroissent très vite avec le temps et la distance. Pour voir les arrivées lointaines, plusieurs outils agissent sur l'\emph{affichage} :
+
+\begin{itemize}
+  \item \menu{Trace normalize} (\touche{Alt+N}, activé par défaut) : chaque trace est ramenée à la même amplitude maximale.
+  \item \menu{Time gain} (\touche{Alt+G}) : amplifie avec le temps en $t^{e}$ ; l'exposant $e$ vaut 2 par défaut.
+  \item \menu{Distance gain} (\touche{Alt+D}) : amplifie avec la distance en $d^{e}$ ; exposant 2 par défaut.
+  \item \menu{AGC} (\touche{Alt+A}) : contrôle automatique de gain ; la longueur de fenêtre (\emph{AGC window length}) vaut 100~ms par défaut.
+  \item \touche{Ctrl} + molette sur une trace : multiplie le gain de cette trace par $\sqrt 2$ (par cran).
+  \item Le curseur \menu{Gain} de la barre d'outils et les touches \touche{+} / \touche{-} : gain global.
+\end{itemize}
+
+\begin{astuce}
+Pour pointer des premières arrivées faibles : gardez la normalisation, ajoutez un \menu{Time gain} d'exposant 1 à 2, puis zoomez. Les gains ne modifient que l'affichage et n'altèrent pas vos pointés.
+\end{astuce}
+
+\subsection{Style des traces}
+
+\menu{Black traces (Sardine style)} (dernière entrée du menu \menu{Display}, case à cocher) affiche des traces noires fines dont la partie positive est remplie en noir. Décochée, les traces sont colorées.
+
+\section{Sauvegarder ce que l'on voit}
+
+\menu{File $\rightarrow$ Save Plot} (\touche{P}) enregistre la figure courante en PNG. Le nom de fichier est construit à partir du type de représentation et de l'heure.
+
+\section{Fermer le programme}
+
+\menu{File $\rightarrow$ Quit} (\touche{Ctrl+Q}). À la fermeture normale, \seismanta{} enregistre aussi les modifications de traces (\fichier{receivers\_modify.dat}, voir chapitre~\ref{chap:donnees}).
+
+\begin{attention}
+Si vous quittez un outil à moitié fait (par exemple pendant un pointé), le programme affiche \emph{« You did not finish the action ... »} avec les choix \emph{Ignore} ou \emph{Close}. Terminez l'action en cours (en général par un clic droit) avant de passer à autre chose.
+\end{attention}

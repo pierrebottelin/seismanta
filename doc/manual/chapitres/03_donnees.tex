@@ -1,0 +1,110 @@
+\chapter{Préparer ses données}\label{chap:donnees}
+
+\seismanta{} a besoin de \textbf{trois types de fichiers} dans le dossier de travail : les enregistrements, la géométrie des tirs et la géométrie des géophones. Deux fichiers optionnels corrigent des erreurs d'acquisition.
+
+\begin{pratique}
+Lancez toujours \seismanta{} \emph{depuis le dossier qui contient vos données} (chapitre~\ref{chap:fenetre}). Tous les fichiers produits (pointés, résultats) y sont écrits.
+\end{pratique}
+
+\section{Les fichiers d'enregistrement}
+
+\seismanta{} lit les fichiers produits par les stations DMT (Summit~2 et Summit~X) :
+\begin{itemize}
+  \item \fichier{prefixeNNNNN.sg2} (Summit~2) ou \fichier{prefixeNNNNN.seg2} (Summit~X) ;
+  \item les fichiers SEGY (\fichier{.sgy}, \fichier{.segy}) sont aussi lus.
+\end{itemize}
+\texttt{prefixe} est choisi à l'acquisition (souvent \texttt{rec} ou \texttt{shot\_}) ; \texttt{NNNNN} est le numéro de fichier sur 5 chiffres, complété par des zéros. Si vos noms de fichiers ont une autre forme, le numéro doit être juste avant le point ; le nombre de chiffres peut varier.
+
+\begin{attention}
+Le numéro de \emph{fichier} n'est pas le numéro de \emph{point de tir}. Un même point de tir peut être enregistré dans plusieurs fichiers si le tir est répété. C'est le fichier \fichier{shots.geo} qui relie les deux.
+\end{attention}
+
+Si votre station n'écrit pas les mots d'en-tête \texttt{RECEIVER\_STATION\_NUMBER} et \texttt{SOURCE\_STATION\_NUMBER}, \seismanta{} prend le numéro de \emph{canal} comme numéro de géophone, et le numéro du \emph{fichier} comme numéro de tir. Si cette numérotation est fausse, corrigez-la avec \fichier{file\_corrections.dat} (section~\ref{sec:filecorr}).
+
+\section{La géométrie des tirs : \fichier{shots.geo}}
+
+Ces stations n'écrivent pas les coordonnées dans les en-têtes. Il faut donc les fournir dans deux fichiers texte. \fichier{shots.geo} a \textbf{quatre colonnes}, séparées par des espaces :
+
+\begin{center}
+\begin{tabular}{cl}
+\toprule
+Colonne & Contenu \\
+\midrule
+1 & numéro du point de tir (tel qu'enregistré) \\
+2 & $X$ du tir [m] \\
+3 & $Y$ du tir [m] \\
+4 & $Z$ du tir [m], positif vers le haut \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Exemple (extrait de \fichier{example\_data/harma/shots.geo}) :
+\begin{lstlisting}
+17 115.000 0.000 0.000
+18 100.000 0.000 0.000
+19  85.000 0.000 0.000
+20  70.000 0.000 0.000
+\end{lstlisting}
+
+Chaque numéro de point de tir doit avoir des coordonnées différentes. Si, par erreur d'enregistrement, deux tirs aux mêmes coordonnées ont reçu deux numéros différents, utilisez \fichier{file\_corrections.dat}.
+
+\section{La géométrie des géophones : \fichier{receivers.geo}}
+
+Même structure, quatre colonnes (numéro du géophone, $X$, $Y$, $Z$), avec une \textbf{cinquième colonne optionnelle} : une lettre qui décrit la composante du géophone (utile avec des géophones trois composantes). Les lettres usuelles sont \texttt{V} ou \texttt{Z} (verticale), \texttt{E} et \texttt{N} (directions géographiques), \texttt{L} et \texttt{T} (longitudinale et transverse), mais toute lettre est permise. Sans cinquième colonne, la trace est considérée comme \texttt{Z}. Vous pouvez ensuite sélectionner les traces par cette lettre (\menu{Display $\rightarrow$ Choose component}).
+
+\begin{lstlisting}
+1  0.000 0.000 0.000
+2  5.000 0.000 0.000
+3 10.000 0.000 0.000
+4 15.000 0.000 0.000
+\end{lstlisting}
+
+\begin{astuce}
+Les coordonnées peuvent être absolues (UTM par exemple), mais il est fortement conseillé de les convertir dans un \textbf{repère local} dans lequel le profil suit l'axe $X$ ou l'axe $Y$. En interne, \seismanta{} n'utilise que la coordonnée qui a la plus grande étendue.
+\end{astuce}
+
+Si ces deux fichiers n'existent pas au démarrage, \seismanta{} propose de les construire à partir des en-têtes des fichiers.
+
+\section{Les corrections d'acquisition (optionnelles)}
+
+\subsection{\fichier{file\_corrections.dat}}\label{sec:filecorr}
+
+Ce fichier corrige des erreurs qui touchent \emph{certains enregistrements}. N'y mettez que les fichiers réellement concernés. Il a six colonnes :
+
+\begin{center}
+\begin{tabular}{lp{10cm}}
+\toprule
+Colonne & Signification \\
+\midrule
+\texttt{irec} & numéro de l'enregistrement (numéro du fichier) \\
+\texttt{ipos} & numéro du point de tir ; si $\le 0$, le numéro réel est conservé \\
+\texttt{ir\_start} & numéro du premier géophone \\
+\texttt{ir\_step} & pas de numérotation des géophones (2 si un géophone sur deux est occupé) ; si \texttt{ir\_start} et \texttt{ir\_step} valent 0, la numérotation est inchangée \\
+\texttt{dt} & correction du temps de déclenchement (\emph{trigger}), en secondes. Positif si le déclenchement est trop tardif (le signal à 0~m arrive avant le temps zéro), négatif si le signal arrive trop tard \\
+\texttt{interp} & facteur de ré-échantillonnage (interpolation), si l'intervalle d'échantillonnage est trop grand \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+La correction \texttt{dt} décale les traces : si \texttt{dt} est positif, on ajoute des échantillons nuls au début et on retire autant à la fin (et inversement), si bien que les traces gardent leur longueur.
+
+\begin{astuce}
+Si aucun géophone n'est placé à offset nul, l'onde aérienne permet de contrôler le décalage du déclenchement, éventuellement après un filtre passe-haut. Le menu \menu{Picking $\rightarrow$ Time 0 from co-located geophones...} (section~\ref{sec:t0}) calcule et écrit ces corrections pour vous.
+\end{astuce}
+
+\subsection{\fichier{receiver\_corrections.dat}}
+
+Ce fichier corrige un défaut de géophone qui touche \emph{tous les tirs}. Deux colonnes :
+\begin{itemize}
+  \item \texttt{igeo} : numéro du géophone (la numérotation commence à \textbf{zéro}) ;
+  \item \texttt{fact} : facteur multiplicatif : $0$ si le géophone n'a enregistré que du bruit, $-1$ si la polarité est inversée.
+\end{itemize}
+Si vous changez des amplitudes ou coupez des traces dans \seismanta{}, le programme écrit à la fermeture un fichier \fichier{receivers\_modify.dat}, que vous pouvez renommer en \fichier{receiver\_corrections.dat}.
+
+\section{Le fichier de titre : \fichier{PyRefra.config} / \fichier{line.config}}
+
+Ce petit fichier contient le titre du profil (affiché sur la plupart des fenêtres) et la direction géographique du début du profil (parmi S, SSW, SW, WSW, W, WNW, NW, NNW, N, NNE, NE, ENE, E, ESE, SE, SSE). Si vous indiquez par exemple SW, le profil va du sud-ouest vers le nord-est. S'il n'existe pas, \seismanta{} ouvre une boîte de dialogue (\emph{Name of the profile} et \emph{Geographic direction of profile start}) et le crée pour la fois suivante.
+
+\section{Contraintes pour la tomographie : \fichier{constraints.csv}}\label{sec:constraints}
+
+Fichier optionnel pour donner à la tomographie des informations \emph{a priori} : interfaces connues (par une autre méthode) ou changements de couche vus dans un forage. Il se décrit à la section~\ref{sec:tomo-contraintes}.

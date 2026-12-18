@@ -1,0 +1,75 @@
+\chapter{Installation et lancement}\label{chap:installation}
+
+\seismanta{} s'installe dans un \emph{environnement conda} : une installation Python à part, qui contient exactement les bibliothèques nécessaires et n'interfère pas avec vos autres logiciels. L'installation se fait dans un terminal \textbf{Git Bash}. Elle ne demande pas de droits d'administrateur.
+
+\section{Installer, étape par étape}
+
+\begin{enumerate}
+  \item \textbf{Créer un dossier} pour le logiciel, de préférence sur un disque local (voir l'attention plus bas).
+  \item \textbf{Ouvrir Git Bash dans ce dossier} : clic droit dans le dossier, puis \menu{Git Bash Here}. La toute première fois, il faut autoriser Git Bash à utiliser conda : ouvrir \emph{Miniforge Prompt} (ou \emph{Anaconda Prompt}), taper \texttt{conda init bash}, fermer, puis ouvrir Git Bash.
+  \item \textbf{Télécharger \seismanta{}} (une ligne à la fois) :
+\begin{lstlisting}[language=bash]
+git clone --depth 1 https://gitlab.com/pbo_gitlab/teaching/seismology/seismanta.git
+cd seismanta
+\end{lstlisting}
+L'option \texttt{--depth 1} ne télécharge que la dernière version, sans l'historique du projet : le téléchargement est plus léger et plus rapide, et \texttt{git pull} fonctionne toujours pour mettre à jour.
+  \item \textbf{Créer l'environnement conda}, avec l'une des deux options ci-dessous.
+  \item \textbf{Installer \seismanta{} dans l'environnement} (cette commande crée la commande \texttt{seismanta}) :
+\begin{lstlisting}[language=bash]
+conda activate seismanta_env
+pip install -e . --no-deps
+\end{lstlisting}
+\end{enumerate}
+
+\subsection*{Option A : installation rapide (environ 5 minutes, Windows 64 bits)}
+
+Le fichier \fichier{environment\_win64\_explicit.txt} liste les 218 paquets exacts (\textsc{pyGIMLi} compris) d'un environnement testé. conda n'a rien à résoudre : il télécharge et installe. C'est l'option recommandée en salle de TP.
+\begin{lstlisting}[language=bash]
+conda create -n seismanta_env --file environment_win64_explicit.txt
+\end{lstlisting}
+
+\subsection*{Option B : installation fiable (environ 20 minutes, tout système)}
+
+Le fichier \fichier{environment.yml} ne donne que des contraintes souples (Python 3.11, numpy, PyQt5, obspy...). conda cherche alors des versions compatibles avec votre machine. Cette option fonctionne aussi sous macOS et Linux, et sous Windows quand l'option~A échoue (par exemple parce qu'un paquet de la liste exacte n'est plus disponible). Les versions peuvent différer légèrement de celles testées.
+\begin{lstlisting}[language=bash]
+conda env create -f environment.yml
+conda install -n seismanta_env -c gimli -c conda-forge --no-deps "pygimli>=1.5.4,<1.6"
+\end{lstlisting}
+La seconde ligne ajoute \textsc{pyGIMLi} sans ses dépendances de visualisation 3D (pyvista, VTK, GTK), qui perturbent l'installation sous Windows et ne servent pas ici.
+
+\begin{attention}
+Installez l'environnement sur un \textbf{disque local}, pas sur un dossier personnel réseau : des milliers de petits fichiers y sont très lents à écrire. La commande \texttt{conda info} montre où les environnements sont créés. Sinon : \texttt{conda create -p D:\textbackslash seismanta\_env ...} puis \texttt{conda activate D:\textbackslash seismanta\_env}.
+\end{attention}
+
+Dans les deux cas, vérifiez que l'environnement existe : la commande \texttt{conda env list} doit afficher \texttt{seismanta\_env}.
+
+\section{Lancer \seismanta{}}
+
+Toujours dans l'environnement activé, depuis le dossier qui contient vos fichiers de données :
+\begin{lstlisting}[language=bash]
+conda activate seismanta_env
+cd mon_dossier_de_donnees
+seismanta
+\end{lstlisting}
+
+\begin{attention}
+Lancez toujours \seismanta{} depuis l'environnement activé. Sous Windows, appeler directement \texttt{envs\textbackslash seismanta\_env\textbackslash python.exe} charge de mauvaises bibliothèques (DLL) et \textsc{matplotlib} plante.
+\end{attention}
+
+Pour essayer le logiciel, utilisez les jeux d'exemple : \fichier{example\_data/harma} (10 tirs) ou \fichier{example\_data/fontaines\_salees} (31 tirs, 60 géophones).
+
+\section{Mettre à jour}
+
+Dans Git Bash, dans le dossier \texttt{seismanta} :
+\begin{lstlisting}[language=bash]
+git pull
+\end{lstlisting}
+Si \fichier{environment.yml} a changé, mettez l'environnement à jour : \texttt{conda env update -n seismanta\_env -f environment.yml}. Pour repartir de zéro : \texttt{conda env remove -n seismanta\_env}, puis refaire l'installation (option~B si l'option~A a échoué).
+
+\begin{astuce}
+Si \texttt{git pull} refuse de continuer parce que des fichiers de \fichier{example\_data} ont été modifiés localement (résultats de pointé), vous pouvez écraser ces modifications avec \texttt{git checkout -- example\_data}, puis relancer \texttt{git pull}.
+\end{astuce}
+
+\section{Matériel conseillé}
+
+Une souris avec bouton central (ou molette) est fortement recommandée : le clic du milieu sert notamment à effacer un pointé. Sur un pavé tactile, réglez le toucher à trois doigts comme bouton central (Windows : \menu{Paramètres > Bluetooth et appareils > Pavé tactile}).

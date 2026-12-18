@@ -5,6 +5,7 @@ type: software
 version: "1.0.0"
 date-released: "2026-12-18"
 license: GPL-3.0-or-later
+doi: "10.5281/zenodo.25377279"
 repository-code: "https://gitlab.com/pbo_gitlab/teaching/seismology/seismanta"
 abstract: >-
   SeisManta is a teaching software for seismic refraction: reading of SEG2/SEG-Y

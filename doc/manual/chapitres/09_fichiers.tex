@@ -1,0 +1,64 @@
+\chapter{Exporter et retrouver ses fichiers}\label{chap:fichiers}
+
+\section{Exporter les données : le menu File}
+
+Les entrées \menu{Save ...} écrivent les données telles qu'elles sont \emph{à l'écran} (après filtres et mutes) dans le dossier de travail.
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{3.0cm}c p{8.5cm}@{}}
+\toprule
+Entrée & Touche & Résultat \\
+\midrule
+\menu{Save SEGY} & \touche{Y} & fichier SEGY : \fichier{rec00000.sgy} (tous les tirs) ou \fichier{recNNNNN.sgy}. Questions : tous les tirs dans un seul fichier (y/n, \emph{y} par défaut), seulement ce tir (\emph{n}), multiplicateur de distance (1), multiplicateur de topographie (100). \\
+\menu{Save SU} & \touche{U} & même chose au format Seismic Un*x (\fichier{.su}). \\
+\menu{Save SEG2} & \touche{2} & dossier \fichier{seg2\_save}, fichiers \fichier{shot\_NNNNN.seg2} ou \fichier{file\_NNNNN.seg2}. \\
+\menu{Save\_Binary} & \touche{B} & données brutes binaires, \fichier{recNNNNN.dat}. \\
+\menu{Save\_ASCII} & \touche{Shift+I} & texte, \fichier{recNNNNN.asc}. \\
+\menu{Save headers} & \touche{H} & en-têtes de chaque fichier, \fichier{Headers/header\_NNNNN.dat}. \\
+\menu{Save table} & --- & tableau des traces en CSV, \fichier{table.csv} par défaut. \\
+\menu{Save Plot} & \touche{P} & figure courante en PNG. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Les fichiers écrits par \seismanta{}}
+
+Ces fichiers apparaissent dans votre dossier de données au fil du travail.
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{4.6cm}p{9.5cm}@{}}
+\toprule
+Fichier & Contenu \\
+\midrule
+\fichier{picks.dat} & pointés : \emph{tir, récepteur, t, tmin, tmax} (à partir de 1, temps en s) \\
+\fichier{picks.sgt} & pointés au format \textsc{pyGIMLi}, pour la tomographie \\
+\fichier{pick\_dist.dat} & distances associées aux pointés \\
+\fichier{pick\_status.dat} & état des tirs : à valider (\emph{to validate}) ou contrôlés \\
+\fichier{picks\_backup\_*.dat} & sauvegardes automatiques avant écrasement des pointés \\
+\fichier{calc\_picks.dat} & temps calculés par l'inversion \\
+\fichier{file\_corrections.dat} & corrections par fichier (temps zéro...), voir chapitre~\ref{chap:donnees} \\
+\fichier{line.config} & titre et direction du profil \\
+\fichier{receivers\_modify.dat} & traces coupées ou amplitudes changées pendant la session \\
+\fichier{v\_semblance.txt} & vitesses de semblance \\
+\fichier{all\_picks\_offset.png} & figure \menu{Plot all picks} \\
+\fichier{intercept\_times\_*.txt} & interprétation par temps d'interception \\
+\fichier{plus\_minus\_*.txt} & interprétation plus-minus \\
+\fichier{grm\_*.txt} & interprétation GRM \\
+\fichier{AAAAMMJJ-HH.MM/} & dossier de résultats d'une inversion tomographique \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{astuce}
+Pour ne pas polluer le dépôt Git du logiciel avec vos résultats, ces fichiers sont déjà ignorés par Git (\fichier{.gitignore}). Seuls les fichiers de données \fichier{.seg2}/\fichier{.sg2} des jeux d'exemple sont suivis.
+\end{astuce}
+
+\section{Sauvegarder son travail}
+
+\begin{itemize}
+  \item Copiez régulièrement \fichier{picks.dat} dans un fichier daté : c'est le fruit de plusieurs heures de travail.
+  \item Gardez ensemble, dans un même dossier, les données brutes, \fichier{shots.geo}, \fichier{receivers.geo} et \fichier{picks.dat} : c'est ce qu'il faut pour tout reproduire.
+  \item Pour un rendu ou un rapport, utilisez les figures PNG déjà écrites par \seismanta{} (150~dpi pour les interprétations).
+\end{itemize}

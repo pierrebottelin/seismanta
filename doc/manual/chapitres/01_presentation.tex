@@ -1,0 +1,78 @@
+\chapter{Présentation}
+
+\section{À quoi sert \seismanta{} ?}
+
+\seismanta{} est un logiciel pour traiter, interpréter et inverser des données de \textbf{sismique réfraction multi-tirs}, destiné à l'enseignement et au travail de terrain. À partir des enregistrements d'une série de tirs le long d'un profil, il permet de :
+
+\begin{itemize}
+  \item \textbf{lire et visualiser} les tirs (sismogrammes) sous plusieurs formes : par tir, par fichier, par géophone, en distance ;
+  \item \textbf{nettoyer} les données : filtres en fréquence et en nombre d'onde (f-k), muets, corrections de polarité et de gain ;
+  \item \textbf{pointer} les premières arrivées à la main ou automatiquement (STA/LTA, corrélation) ;
+  \item \textbf{interpréter} un milieu tabulaire : temps d'interception, méthode plus-minus, méthode GRM (\emph{Generalized Reciprocal Method}) ;
+  \item \textbf{inverser} les temps de trajet par tomographie (bibliothèque \textsc{pyGIMLi}) et tester la résolution par un damier (\emph{checkerboard}) ;
+  \item \textbf{exporter} les données et les modèles (SEGY, SU, SEG2, ASCII, tableau CSV, modèle pour inversion de formes d'onde).
+\end{itemize}
+
+Le logiciel est basé sur \textsc{PyRefra}, écrit par Hermann Zeyen (Université Paris-Saclay). Les menus et les fenêtres ont été largement remaniés pour l'enseignement ; ce manuel décrit \seismanta{}, pas \textsc{PyRefra}.
+
+\section{Le fil conducteur d'une étude}
+
+Quel que soit le jeu de données, le travail suit toujours les mêmes étapes. Le manuel est organisé dans cet ordre.
+
+\begin{enumerate}
+  \item \textbf{Préparer} les fichiers : données \fichier{.sg2}/\fichier{.seg2}, géométrie des tirs (\fichier{shots.geo}) et des géophones (\fichier{receivers.geo}) (chapitre~\ref{chap:donnees}).
+  \item \textbf{Ouvrir} les données et les regarder tir par tir (chapitre~\ref{chap:fenetre}).
+  \item \textbf{Nettoyer} : filtrer, couper (muter) les traces mauvaises (chapitre~\ref{chap:traitement}).
+  \item \textbf{Pointer} les premières arrivées (chapitre~\ref{chap:pointe}).
+  \item \textbf{Interpréter} avec le menu \menu{Interpret} (chapitres~\ref{chap:interpretation} et~\ref{chap:tomo}).
+  \item \textbf{Exporter} et documenter (chapitre~\ref{chap:fichiers}).
+\end{enumerate}
+
+\section{Niveaux d'enseignement}
+
+Dans les menus, certaines entrées portent une couleur et une étiquette qui indiquent à quel niveau d'étude elles s'adressent :
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Étiquette & Niveau & Entrées concernées \\
+\midrule
+\texttt{[GGC3]} & Licence 3 & Intercept times, Time terms (Plus-Minus, GRM) \\
+\texttt{[GGC4]} & Master 1 & Tomography, Checkerboard test, Tau\_P \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Ces étiquettes sont une indication pédagogique : toutes les entrées restent utilisables à tous les niveaux.
+
+\section{Conventions de ce manuel}
+
+\begin{itemize}
+  \item Les entrées de menu sont écrites en \menu{gras sans empattement}, par exemple \menu{Picking $\rightarrow$ STA\_LTA}. Les menus et les boîtes de dialogue de \seismanta{} sont en anglais ; le manuel reprend les libellés exacts.
+  \item Les touches du clavier sont encadrées : \touche{Ctrl+O}, \touche{M}.
+  \item Les noms de fichiers et les commandes sont en \texttt{machine à écrire}.
+  \item Les encadrés colorés signalent respectivement une \emph{astuce}, un \emph{point d'attention} et une consigne \emph{en pratique}.
+  \item Les cadres en pointillés marquent l'emplacement d'une capture d'écran.
+\end{itemize}
+
+\begin{pratique}
+Le manuel suit un jeu de données d'exemple fourni avec le logiciel, \fichier{example\_data/harma} (10 tirs, 24 géophones espacés de 5~m, profil de 115~m). Vous pouvez refaire chaque étape en même temps que vous lisez.
+\end{pratique}
+
+\capture{6cm}{Vue d'ensemble de \seismanta{} : fenêtre principale avec un tir affiché.}{vue-ensemble}
+
+\section{Licence et citation}
+
+\seismanta{}, comme \textsc{PyRefra}, est un logiciel libre distribué sous licence \textbf{GNU General Public License version 3 ou ultérieure}, sans aucune garantie. Le texte complet est dans le fichier \fichier{LICENSE.txt}. Toute version modifiée redistribuée doit rester sous la même licence et fournir son code source.
+
+Si vous utilisez \seismanta{} dans une publication, citez :
+\begin{itemize}
+  \item Bottelin, P. (2026). \emph{\seismanta{} -- logiciel d'enseignement de la sismique réfraction}. Zenodo. \href{https://doi.org/\seismantadoi}{doi:\seismantadoi}.
+  \item Zeyen, H. et Léger, E. (2024). \emph{PyRefra -- Refraction seismic data treatment and inversion}. Computers \& Geosciences, 185, 105556. doi:10.1016/j.cageo.2024.105556.
+  \item Rücker, C., Günther, T., Wagner, F.M. (2017). \emph{pyGIMLi: An open-source library for modelling and inversion in geophysics}. Computers \& Geosciences, 109, 106--123. doi:10.1016/j.cageo.2017.07.011.
+  \item Beyreuther, M. et al. (2010). \emph{ObsPy: A Python toolbox for seismology}. Seismological Research Letters, 81(3), 530--533.
+\end{itemize}
+
+\section{Remerciements}
+
+\seismanta{} repose sur le travail de Hermann Zeyen (\textsc{PyRefra}), de l'équipe \textsc{pyGIMLi} (Carsten Rücker, Thomas Günther, Florian Wagner) et de la communauté \textsc{ObsPy}, qui fournit la lecture et l'écriture des formats sismiques. Les logos des institutions sont la propriété de leurs détenteurs.

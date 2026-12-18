@@ -1,0 +1,9 @@
+# LaTeX build files (the PDF seismanta_manuel.pdf is kept)
+*.aux
+*.log
+*.out
+*.toc
+*.xdv
+*.fls
+*.fdb_latexmk
+*.synctex.gz

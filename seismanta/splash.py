@@ -37,6 +37,8 @@ DERIVED_AUTHOR = ("Pierre Bottelin", f"author of {APP_NAME}",
                   AUTHORS[1][2], AUTHORS[1][3])
 PYREFRA_AUTHOR = ("Hermann Zeyen", "author of PyRefra", AUTHORS[0][2],
                   AUTHORS[0][3])
+SEISMANTA_CITATION = (f"Bottelin, P. (2026). {APP_NAME}. Zenodo. "
+                      "doi:10.5281/zenodo.25377279")
 PYREFRA_CITATION = ("Zeyen, H. and Léger, E. (2024). PyRefra - Refraction "
                     "seismic data treatment and inversion. Computers & "
                     "Geosciences, 185, 105556. doi:10.1016/j.cageo.2024.105556")
@@ -300,27 +302,29 @@ def _header_pyrefra(p, dpr):
 
 
 def _references(p, dpr):
-    """References to cite (PyRefra, pyGIMLi) and footer."""
+    """References to cite (SeisManta, PyRefra, pyGIMLi) and footer."""
     W, H = WIDTH, HEIGHT
     left = LEFT
     right = QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter
     y = 302
     p.fillRect(QtCore.QRectF(20, y, W-40, 172), QtGui.QColor("#f3f5f7"))
-    gim = _logo("logo_pygimli.png", 74, dpr)
-    p.drawPixmap(QtCore.QPointF(36, y+88), gim)
+    gim = _logo("logo_pygimli.png", 56, dpr)
+    p.drawPixmap(QtCore.QPointF(36, y+112), gim)
     x_gim = 36+gim.width()/dpr+20
     for k, (head, text) in enumerate([
-            (f"When using {APP_NAME}, please cite:", PYREFRA_CITATION),
+            (f"When using {APP_NAME}, please cite it (all versions):",
+             SEISMANTA_CITATION),
+            ("It is based on PyRefra. Please also cite:", PYREFRA_CITATION),
             ("Tomography: pyGIMLi (www.pygimli.org). Please cite:",
              PYGIMLI_CITATION)]):
-        x0 = x_gim if k else 36
-        yy = y+8+82*k
+        x0 = x_gim if k == 2 else 36
+        yy = y+4+56*k
         p.setPen(QtGui.QColor(INK))
-        p.setFont(_font(11, True))
-        p.drawText(QtCore.QRectF(x0, yy, W-x0-30, 22), left, head)
+        p.setFont(_font(10, True))
+        p.drawText(QtCore.QRectF(x0, yy, W-x0-30, 20), left, head)
         p.setFont(_font(8))
         p.setPen(QtGui.QColor(MUTED))
-        p.drawText(QtCore.QRectF(x0, yy+24, W-x0-30, 52),
+        p.drawText(QtCore.QRectF(x0, yy+20, W-x0-30, 34),
                    QtCore.Qt.TextWordWrap, text)
 
 # Footer

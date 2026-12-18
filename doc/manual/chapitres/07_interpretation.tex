@@ -1,0 +1,89 @@
+\chapter{Interpréter un milieu en couches}\label{chap:interpretation}
+
+Les méthodes de ce chapitre supposent un sous-sol formé de \textbf{couches tabulaires} dont la vitesse augmente avec la profondeur. Elles sont dans le menu \menu{Interpret} (niveau Licence~3, étiquette \texttt{[GGC3]}) et s'appuient sur les pointés (chapitre~\ref{chap:pointe}). Chaque méthode ouvre sa propre fenêtre.
+
+\begin{pratique}
+Avant d'interpréter, vérifiez que \textbf{vous avez pointé tous les tirs} nécessaires, y compris des tirs \emph{réciproques} (un tir à chaque extrémité du profil) : plus-minus et GRM en ont besoin. Contrôlez les pointés avec \menu{Plot all picks}.
+\end{pratique}
+
+\section{Temps d'interception (Intercept times)}
+
+\menu{Interpret $\rightarrow$ Intercept times} : la méthode classique. On trace sur les pointés d'un tir des \emph{hodochrones}, des segments de droite, un par couche ; la pente donne la vitesse de la couche et l'ordonnée à l'origine (temps d'interception) donne son épaisseur sous le tir.
+
+\subsection{Déroulement}
+
+\begin{enumerate}
+  \item Une boîte \emph{Intercept times: shots to load} liste les tirs qui ont des pointés. Cochez ceux à interpréter.
+  \item Pour chaque tir, la boîte de l'hodochrone demande le \emph{Shot}, la \emph{Direction} (de quel côté du tir on travaille) et le \emph{Start point} (le temps $t_0$ est affiché). Le bouton OK reste grisé tant qu'une direction n'est pas choisie.
+  \item \textbf{Clic gauche} sur la section des pointés : ajoute un point de cassure (changement de pente).
+  \item \textbf{Glisser} avec le clic gauche : déplace un point de cassure pendant l'édition.
+  \item \touche{Backspace} retire le dernier point ; \touche{Entrée} valide l'hodochrone ; \touche{Échap} l'annule.
+  \item Recommencez pour les autres tirs et directions.
+  \item \menu{Save interpretation...} enregistre le résultat.
+\end{enumerate}
+
+Le \textbf{clic droit} ouvre un menu contextuel avec : \emph{OK: validate this hodochrone (Enter)}, \emph{Remove last point (Backspace)}, \emph{Cancel this hodochrone (Esc)}, \emph{Pick a hodochrone...}, \emph{Edit a hodochrone...}, \emph{Delete hodochrone}, \emph{Choose shots...} et \emph{Save interpretation...}.
+
+\begin{attention}
+Règles imposées par le programme : \textbf{trois segments au plus} (donc trois couches) par hodochrone ; chaque segment doit être \textbf{plus rapide} que le précédent, et s'éloigner du tir. Un segment moins rapide que le précédent est refusé : cela signifierait une couche à vitesse inférieure (inversion de vitesse), que la réfraction ne détecte pas.
+\end{attention}
+
+\capture{7cm}{Fenêtre \emph{Intercept times} : pointés, hodochrones et coupe en couches.}{intercept-times}
+
+\subsection{Résultats}
+
+\menu{Save interpretation...} écrit \fichier{intercept\_times\_AAAA-MM-JJ\_HH-MM-SS.txt} et une figure du même nom en \fichier{.png} (150~dpi). Le programme refuse avec \emph{« No validated hodochrone to save. »} si aucun hodochrone n'est validé.
+
+\section{La méthode plus-minus}
+
+\menu{Interpret $\rightarrow$ Time terms $\rightarrow$ Plus-Minus} : méthode des temps de retard à partir d'un couple de tirs \emph{réciproques} A (à gauche, tir vers la droite) et B (à droite, tir vers la gauche). Elle donne la profondeur du réfracteur sous \emph{chaque géophone}, pas seulement sous les tirs : elle suit donc mieux un toit de réfracteur irrégulier que les temps d'interception.
+
+\subsection{Déroulement}
+
+\begin{enumerate}
+  \item Dans \emph{Plus-Minus: layers and shots}, choisissez l'interprétation en \textbf{2 ou 3 couches} (\emph{Interpretation in}). Choisissez les tirs pour les rôles \textbf{A} et \textbf{B} (obligatoires) ; \textbf{A'}, \textbf{B'} et \textbf{C} sont facultatifs (\emph{none} par défaut).
+  \item Cochez \emph{Complete missing refracted times} si certains temps réfractés manquent : le programme les complète par la méthode des tirs fantômes (\emph{phantoming}).
+  \item Tracez l'hodochrone de A (\emph{Draw hodochrone of A}) et celle de B (\emph{Draw hodochrone of B}) sur leurs pointés, comme pour les temps d'interception. \emph{Edit hodochrone} permet de les corriger.
+  \item Le survol à la souris montre, sur la section, les rais d'un tir ou le triangle plus-minus d'un géophone.
+  \item \emph{Save...} enregistre le résultat ; \emph{Update picks} remet à jour la fenêtre si vous modifiez les pointés.
+\end{enumerate}
+
+\emph{Choose layers and shots...} permet de changer le choix initial. Enregistrer écrit \fichier{plus\_minus\_AAAA-MM-JJ\_HH-MM-SS.txt} et une figure PNG ; le programme refuse avec \emph{« Nothing to save: draw the hodochrones... »} tant que rien n'est tracé.
+
+\capture{7cm}{Fenêtre \emph{Plus-Minus} : hodochrones A et B, vitesses et profondeur du réfracteur.}{plus-minus}
+
+\section{La méthode GRM}
+
+\menu{Interpret $\rightarrow$ Time terms $\rightarrow$ GRM} : \emph{Generalized Reciprocal Method} de Palmer, sur deux couches. Comme plus-minus, elle exploite un couple de tirs réciproques, mais elle introduit une distance de séparation $XY$ entre deux géophones, choisie pour concentrer l'énergie réfractée sous un même point du réfracteur.
+
+\subsection{Déroulement}
+
+\begin{enumerate}
+  \item Dans la boîte \emph{GRM: shots}, choisissez les tirs A et B (mêmes rôles que pour plus-minus).
+  \item Choisissez dans la liste \emph{XY} une valeur, multiple de l'espacement des géophones. Une valeur suggérée est signalée.
+  \item Tracez les hodochrones de A et B.
+  \item Le programme calcule : l'\textbf{analyse de vitesse} $t_V = (t_{AY} - t_{BX} + T_{AB})/2$, dont la pente est l'inverse de la vitesse du réfracteur $V'$ ; puis la \textbf{fonction temps--profondeur} $t_G = (t_{AY} + t_{BX} - (T_{AB} + XY/V'))/2$ ; la vitesse moyenne $\bar V = V' \sqrt{XY/(XY + 2\,t_G V')}$ ; et la profondeur $h = t_G \, V V' / \sqrt{V'^2 - V^2}$ avec $V = V_1$ ou $\bar V$.
+  \item Enregistrez avec \emph{Save GRM interpretation} : \fichier{grm\_AAAA-MM-JJ\_HH-MM-SS.txt} et une figure PNG.
+\end{enumerate}
+
+\begin{astuce}
+La \textbf{bonne valeur de $XY$} est celle pour laquelle la courbe de $t_V$ est la plus droite, tout en gardant le plus de détail dans $t_G$. Essayez plusieurs valeurs : avec $XY = 0$, la méthode revient à plus-minus.
+\end{astuce}
+
+\capture{7cm}{Fenêtre \emph{GRM} : analyse de vitesse, fonction temps--profondeur et coupe.}{grm}
+
+\section{Quelle méthode choisir ?}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{3.2cm}p{5.2cm}p{5.8cm}@{}}
+\toprule
+Méthode & Points forts & Limites \\
+\midrule
+Temps d'interception & simple, rapide, 1 à 3 couches, tirs isolés & profondeur seulement sous les tirs ; suppose des couches planes \\
+Plus-minus & profondeur sous chaque géophone ; 2 à 3 couches & demande des tirs réciproques ; sensible à la qualité des pointés \\
+GRM & réfracteurs irréguliers ; bonne résolution latérale ; vitesse du réfracteur mieux estimée & 2 couches ; choix de $XY$ à justifier \\
+Tomographie & aucun a priori de couches ; gradients de vitesse (chapitre~\ref{chap:tomo}) & plus lourde ; résultat lissé \\
+\bottomrule
+\end{tabular}
+\end{center}

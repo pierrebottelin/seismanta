@@ -1,0 +1,124 @@
+\appendix
+\chapter{Raccourcis clavier}
+
+\begin{center}
+\small
+\begin{longtable}{@{}p{3.2cm}p{4cm}p{7.2cm}@{}}
+\toprule
+Touche & Menu & Entrée \\
+\midrule
+\endhead
+\touche{Ctrl+O} & File & Choose data files \\
+\touche{Ctrl+Q} & File & Quit \\
+\touche{Y} / \touche{U} / \touche{2} & File & Save SEGY / Save SU / Save SEG2 \\
+\touche{B} / \touche{Shift+I} & File & Save\_Binary / Save\_ASCII \\
+\touche{H} & File & Save headers \\
+\touche{P} & File & Save Plot \\
+\midrule
+\touche{S} & Display & Shot gather \\
+\touche{F} & Display & Plot data of one file \\
+\touche{R} & Display & Receiver gather \\
+\touche{D} & Display & Distance gather \\
+\touche{G} & Display & Choose component \\
+\touche{Alt+H} & Display & Phase-angles \\
+\touche{N} & Display & Toggle x-axis by offset/number \\
+\touche{Z} / \touche{Shift+Z} & Display & Zoom / Zoom in \\
+\touche{Ctrl+Z} / \touche{Alt+Z} & Display & Zoom out / Zoom initial \\
+\touche{Alt+N} & Display & Trace normalize \\
+\touche{Alt+G} / \touche{Alt+D} & Display & Time gain / Distance gain \\
+\touche{Alt+A} & Display & AGC \\
+\touche{+} / \touche{-} & --- & gain global \\
+\midrule
+\touche{E} & Utilities & Envelopes \\
+\touche{Shift+T} & Utilities & Tau\_P \\
+\touche{I} / \touche{Ctrl+I} & Utilities & Change trace sign / Change sign \\
+\touche{Q} & Utilities & Attenuation \\
+\touche{V} & Utilities & Pseudo-velocities \\
+\touche{Ctrl+W} & Utilities & Air wave visualization \\
+\touche{Ctrl+D} & Utilities & Define air-wave parameters \\
+\midrule
+\touche{M} & Picking & Manual picks \\
+\touche{Ctrl+A} & Picking & Amplitude picks \\
+\touche{Shift+P} & Picking & STA\_LTA \\
+\touche{Shift+C} & Picking & Correlation picks \\
+\touche{Shift+F} & Picking & False colour \\
+\touche{Ctrl+M} & Picking & Move Picks \\
+\touche{Shift+U} & Picking & Uncertainty change \\
+\touche{Ctrl+E} & Picking & Erase all picks \\
+\touche{Ctrl+P} & Picking & Plot all picks \\
+\touche{Ctrl+K} & Picking & Plot calculated travel times \\
+\touche{Ctrl+S} & Picking & Store picks \\
+\touche{Shift+G} & Picking & Store Gimli format \\
+\midrule
+\touche{Ctrl+F} & Filter & Frequency \\
+\touche{Ctrl+1} & Filter & Frequency filter single trace \\
+\touche{Ctrl+V} & Filter & f-k filter \\
+\midrule
+\touche{Ctrl+T} & Mute & Mute/recover trace \\
+\touche{A} & Mute & Mute air wave \\
+\touche{L} / \touche{Shift+L} & Mute & Mute before line / Mute after line \\
+\midrule
+\touche{T} & Interpret & Tomography \\
+\touche{Alt+T} & Interpret & Checkerboard test \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\section*{Clics de souris pendant le pointé manuel}
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Action & Effet \\
+\midrule
+Clic gauche & temps du pointé, puis incertitude \\
+\touche{Shift} + clic gauche & accepte les pointés le long de la ligne verte \\
+Clic du milieu & efface le pointé de la trace active \\
+Clic droit & termine et enregistre \\
+Flèches $\leftarrow$ $\rightarrow$ & change la trace active \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\chapter{Parcours complet sur l'exemple \texttt{harma}}
+
+Ce parcours enchaîne toutes les étapes du manuel sur le jeu \fichier{example\_data/harma} (10 tirs, 24 géophones, profil de 115~m, géophones tous les 5~m).
+
+\begin{enumerate}
+  \item Activez l'environnement et placez-vous dans le dossier :
+\begin{lstlisting}[language=bash]
+conda activate seismanta_env
+cd seismanta/example_data/harma
+seismanta
+\end{lstlisting}
+  \item \menu{File $\rightarrow$ Choose data files} (\touche{Ctrl+O}) : sélectionnez les fichiers \fichier{RST\_*.sg2}. Donnez un nom de profil et la direction.
+  \item Affichez un tir avec \menu{Shot gather} (\touche{S}) puis comparez avec \menu{Distance gather} (\touche{D}). Réglez le gain.
+  \item \menu{Filter $\rightarrow$ Frequency} (\touche{Ctrl+F}) : choisissez une bande qui garde l'énergie utile. Cochez \emph{Apply to all shots}.
+  \item Coupez les traces défectueuses : \menu{Mute $\rightarrow$ Mute/recover trace}.
+  \item Pointez un premier tir à la main (\touche{M}) pour vous faire l'œil. Vérifiez le temps zéro : \menu{Picking $\rightarrow$ Time 0 from co-located geophones...}.
+  \item \menu{Picking $\rightarrow$ Automatic picking on several shots...} : pointez tous les autres tirs. Relisez chaque tir marqué \emph{to validate}, corrigez avec \menu{Move Picks}, puis marquez-les \emph{as checked}.
+  \item Contrôlez avec \menu{Plot all picks} (\touche{Ctrl+P}). Enregistrez avec \menu{Store picks} (\touche{Ctrl+S}).
+  \item \menu{Interpret $\rightarrow$ Intercept times} : choisissez deux tirs réciproques, tracez les hodochrones, enregistrez.
+  \item \menu{Interpret $\rightarrow$ Time terms $\rightarrow$ Plus-Minus} puis \menu{GRM} avec les tirs réciproques. Comparez les profondeurs obtenues.
+  \item \menu{Picking $\rightarrow$ Store Gimli format} puis \menu{Interpret $\rightarrow$ Tomography}. Lancez l'inversion, regardez le $\chi^2$ et la couverture de rais.
+  \item \menu{Interpret $\rightarrow$ Checkerboard test} : vérifiez la résolution. Enregistrez les figures (\touche{Ctrl+S} dans la fenêtre de tomographie).
+\end{enumerate}
+
+\chapter{Glossaire}
+
+\begin{description}[style=nextline, leftmargin=2em]
+  \item[AGC] \emph{Automatic Gain Control} : gain qui égalise l'amplitude le long de la trace.
+  \item[Checkerboard] test de résolution : on inverse des données synthétiques issues d'un damier de vitesses.
+  \item[Hodochrone] courbe temps--distance (temps d'arrivée en fonction de l'offset).
+  \item[GRM] \emph{Generalized Reciprocal Method}, méthode de Palmer pour un milieu à couches.
+  \item[Offset] distance entre le point de tir et le géophone.
+  \item[Plus-minus] méthode de Hagedoorn, temps de retard sous chaque géophone à partir de tirs réciproques.
+  \item[Pointé] temps d'arrivée de la première onde, relevé sur une trace.
+  \item[Réfracteur] interface sur laquelle l'onde se propage à la vitesse de la couche profonde.
+  \item[Réciproque (tirs)] deux tirs aux extrémités opposées du profil, enregistrés par les mêmes géophones.
+  \item[SEG2, SEGY, SU] formats de fichiers de données sismiques.
+  \item[STA/LTA] rapport des énergies moyennes à court terme et à long terme, qui sert de détecteur d'arrivée.
+  \item[Temps d'interception] ordonnée à l'origine du prolongement d'un segment d'hodochrone.
+  \item[Tomographie] inversion des temps de trajet pour un modèle de vitesse en cellules.
+\end{description}

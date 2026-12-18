@@ -1,0 +1,63 @@
+% Page de garde
+\begin{titlepage}
+\thispagestyle{empty}
+\newgeometry{margin=2cm}
+\begin{tikzpicture}[remember picture, overlay]
+  % bandeau supérieur
+  \fill[mantablue] (current page.north west) rectangle ([yshift=-2.2cm]current page.north east);
+  \node[white, font=\sffamily\bfseries\large, anchor=west] at ([xshift=2cm,yshift=-1.1cm]current page.north west)
+    {Sismique réfraction : pointé, interprétation et tomographie};
+  % bandeau inférieur
+  \fill[mantablue] (current page.south west) rectangle ([yshift=1.2cm]current page.south east);
+\end{tikzpicture}
+
+\vspace*{0.3cm}
+\begin{center}
+  \includegraphics[width=0.5\linewidth]{figures/SeisManta_Logo.jpeg}\\[0.7cm]
+  {\sffamily\bfseries\fontsize{34}{40}\selectfont\color{mantablue} Manuel d'utilisation}\\[0.5cm]
+  {\sffamily\Large\color{mantagrey} Version du logiciel SeisManta \logicielversion}\\[1.0cm]
+
+  {\sffamily\LARGE\bfseries Pierre Bottelin}\\[0.4cm]
+  {\sffamily\large Polytech Grenoble, Grenoble INP -- Université Grenoble Alpes\\
+   ISTerre (Institut des Sciences de la Terre)}\\[0.7cm]
+
+  \includegraphics[height=1.2cm]{figures/logo_ginp.png}\hspace{1.5cm}%
+  \includegraphics[height=1.2cm]{figures/logo_isterre.png}
+\end{center}
+
+\vfill
+\begin{tcolorbox}[enhanced, colback=mantalight, colframe=mantablue!40, boxrule=0.4pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt, width=\linewidth]
+\footnotesize\raggedright
+\begin{minipage}[c]{0.14\linewidth}\centering
+  \includegraphics[height=1.3cm]{figures/pyrefra_logo.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.83\linewidth}
+\textbf{Basé sur \textsc{PyRefra}} de Hermann Zeyen (Université Paris-Saclay),
+\emph{Zeyen, H. et Léger, E. (2024), Computers \& Geosciences, 185, 105556,
+doi:10.1016/j.cageo.2024.105556}.
+\end{minipage}\\[5pt]
+\begin{minipage}[c]{0.14\linewidth}\centering
+  \includegraphics[height=1.0cm]{figures/logo_pygimli.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.83\linewidth}
+\textbf{Tomographie avec \textsc{pyGIMLi}} (\url{https://www.pygimli.org}),
+\emph{Rücker, C., Günther, T., Wagner, F.M. (2017), Computers \& Geosciences, 109,
+106--123, doi:10.1016/j.cageo.2017.07.011}.
+\end{minipage}\\[5pt]
+\begin{minipage}[c]{0.14\linewidth}\centering\sffamily\bfseries ObsPy\end{minipage}\hfill
+\begin{minipage}[c]{0.83\linewidth}
+\textbf{Lecture et écriture des fichiers sismiques avec \textsc{ObsPy}} (\url{https://docs.obspy.org}),
+\emph{Beyreuther, M. et al. (2010), Seismological Research Letters, 81(3), 530--533}.
+\end{minipage}\\[5pt]
+\begin{minipage}[c]{0.14\linewidth}\centering\sffamily\bfseries GPL v3\end{minipage}\hfill
+\begin{minipage}[c]{0.83\linewidth}
+\textbf{Licence.} \seismanta{}, comme \textsc{PyRefra}, est un logiciel libre distribué sous
+licence \textbf{GNU General Public License version 3 ou ultérieure}, \emph{sans aucune garantie}.
+Vous pouvez le copier, le modifier et le redistribuer selon les termes de cette licence
+(fichier \texttt{LICENSE.txt}). Les logos des institutions sont la propriété de leurs détenteurs.
+\end{minipage}
+\end{tcolorbox}
+
+\restoregeometry
+\end{titlepage}

@@ -1,0 +1,115 @@
+\chapter{Tomographie}\label{chap:tomo}
+
+La tomographie (niveau Master~1, \texttt{[GGC4]}) cherche un modèle de vitesse $v(x,z)$ \emph{sans supposer de couches} : on découpe le sous-sol en cellules et on ajuste leur vitesse pour reproduire les temps pointés. Elle repose sur la bibliothèque \textsc{pyGIMLi}. Elle est accessible par \menu{Interpret $\rightarrow$ Tomography} (\touche{T}).
+
+\begin{pratique}
+La tomographie est aussi bonne que les pointés. Avant de lancer, \textbf{contrôlez vos pointés} avec \menu{Plot all picks} : un seul pointé aberrant fait apparaître des structures fausses.
+\end{pratique}
+
+\section{La fenêtre de tomographie}
+
+\menu{Interpret $\rightarrow$ Tomography} ouvre directement la fenêtre \menu{Tomography}, sans boîte de dialogue préalable. La colonne de gauche regroupe les paramètres, la zone centrale montre trois étapes : \emph{Data}, \emph{Inversion} et \emph{Model} (avec trois onglets : \emph{Model}, \emph{Ray coverage}, \emph{Starting model}).
+
+\capture{8cm}{Fenêtre \menu{Tomography} : paramètres à gauche, résultats à droite.}{tomographie}
+
+\subsection{Les paramètres}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{3.4cm}p{3.7cm}p{6.8cm}@{}}
+\toprule
+Bloc & Champ & Défaut et rôle \\
+\midrule
+\textbf{Mesh} & \emph{Maximum depth} [m] & profondeur du modèle ; par défaut, un tiers de l'offset maximal \\
+ & \emph{Max. cell size} [m$^2$] & taille maximale des cellules ; \emph{no limit} par défaut \\
+\textbf{Starting model} & \emph{Velocity at surface} & 200~m/s \\
+ & \emph{Velocity at bottom} & 4000~m/s \\
+\textbf{Smoothing} & \emph{Initial $\lambda$} & 200 : plus il est grand, plus le modèle est lisse \\
+ & \emph{Optimize $\lambda$} & case à cocher : ajuste $\lambda$ à chaque itération \\
+ & \emph{$\lambda$ factor / iteration} & 0,8 : $\lambda$ est multiplié par ce facteur à chaque itération \\
+ & \emph{z weight} & 0,2 : lissage vertical par rapport à l'horizontal \\
+\textbf{Iterations and velocity limits} & \emph{Max. iterations} & 10 ; 0 = automatique \\
+ & \emph{Minimum velocity} & 150~m/s \\
+ & \emph{Maximum velocity} & 6000~m/s \\
+\textbf{A priori information} & \emph{File} & fichier de contraintes (section~\ref{sec:tomo-contraintes}) \\
+ & \emph{Smoothing across} & 0,05 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{astuce}
+Commencez avec les valeurs par défaut. Si le modèle est trop bruité (rayures, structures isolées), augmentez $\lambda$ initial. Si le modèle est flou et que le $\chi^2$ reste élevé, diminuez-le. Gardez une vitesse de départ proche de ce que vous attendez en surface et en profondeur : cela réduit le risque de solution aberrante.
+\end{astuce}
+
+\section{Lancer l'inversion}
+
+\begin{enumerate}
+  \item Réglez les paramètres.
+  \item Cliquez sur \menu{Run the inversion}.
+  \item Suivez l'évolution dans l'étape \emph{Inversion} : à chaque itération, le programme affiche le $\chi^2$, la RMS, la RRMS et l'écart moyen. L'objectif est un $\chi^2$ proche de 1.
+  \item Pour continuer sans repartir de zéro, indiquez un nombre d'itérations dans \emph{Add:} puis cliquez sur \menu{Run additional iterations}.
+\end{enumerate}
+
+\section{Lire les résultats}
+
+\begin{itemize}
+  \item \textbf{Model} : le modèle final, estompé là où la couverture de rais est faible. Ne l'interprétez pas dans les zones estompées.
+  \item \textbf{Ray coverage} : la couverture de rais. Une cellule non traversée n'est pas contrainte par les données.
+  \item \textbf{Starting model} : le modèle de départ, pour comparaison.
+  \item \textbf{Data} : les données (pointés) et l'ajustement.
+\end{itemize}
+
+Vous pouvez importer et exporter l'\textbf{échelle de couleurs} des vitesses (formats \fichier{.json} propre à \seismanta{}, \fichier{.clr} de Surfer, \fichier{.txt} de valeurs de contour) pour comparer plusieurs profils avec les mêmes couleurs.
+
+\subsection{Enregistrer}
+
+Menu \menu{File} de la fenêtre de résultats :
+\begin{itemize}
+  \item \menu{Save figures (PNG)} (\touche{Ctrl+S}) : écrit quatre figures \fichier{prefixe\_data.png}, \fichier{\_progress.png}, \fichier{\_model.png}, \fichier{\_coverage.png} dans le dossier de résultats ;
+  \item \menu{Save model for full-waveform inversion} : exporte le modèle pour \textbf{SOFI2D} (écrit \fichier{sofi2D.json}, \fichier{receiver\_pts.dat}, \fichier{source\_pts.dat}) ou \textbf{ShaVi} (dossier \fichier{ShaVi/} avec \fichier{parameter.txt}, \fichier{initial\_model.txt}, \fichier{data.txt}...) ;
+  \item \menu{Close} (\touche{Ctrl+W}).
+\end{itemize}
+
+Le dossier des résultats de \textsc{pyGIMLi} (nommé par date et heure, par exemple \fichier{20261215-08.25/}) contient notamment \fichier{inversion\_parameters.txt}, \fichier{vel\_cover.txt}, \fichier{rays.dat}, \fichier{velocities.dat} et \fichier{Differences.dat}. Le fichier \fichier{picks.sgt} est écrit dans le dossier de travail.
+
+\section{Imposer des informations a priori}\label{sec:tomo-contraintes}
+
+Si vous connaissez des interfaces (par une autre méthode) ou des changements de couche dans un forage, vous pouvez les donner à la tomographie. Chaque ligne est intégrée au maillage comme une ligne d'arêtes de cellules, et le lissage à travers ces arêtes est réduit. L'inversion est \emph{libre} de placer un contraste de vitesse net à cet endroit, mais elle n'y est pas \emph{forcée} : si les données n'en ont pas besoin, il n'y en aura pas.
+
+Le fichier est un CSV de colonnes \texttt{type, name, x, depth, width} :
+\begin{itemize}
+  \item \texttt{type} : \texttt{interface} ou \texttt{borehole} ;
+  \item \texttt{name} : les lignes de même type et de même nom forment un objet (une interface ou un forage) ;
+  \item \texttt{x} : position le long du profil [m] ;
+  \item \texttt{depth} : profondeur sous la surface en $x$ [m], positive vers le bas (la surface est interpolée entre les capteurs : la topographie est prise en compte) ;
+  \item \texttt{width} : forages seulement, facultatif (4~m par défaut) : longueur horizontale du court trait dessiné à cette profondeur.
+\end{itemize}
+
+\begin{lstlisting}
+# type,     name,         x,   depth, width
+interface,  base_moraine, 0,   4.5
+interface,  base_moraine, 60,  6
+interface,  base_moraine, 115, 5
+borehole,   BH1,          40,  5.2,   6
+borehole,   BH1,          40,  12.0,  6
+\end{lstlisting}
+
+Les points d'une interface sont reliés dans l'ordre du fichier. Les séparateurs peuvent être des virgules, des points-virgules, des tabulations ou des espaces ; les lignes qui commencent par \texttt{\#} sont des commentaires ; une ligne d'en-tête est permise. Les points doivent être dans le modèle : $x$ est ramené dans le profil si besoin, et les points plus profonds que la profondeur maximale sont ignorés (un message est affiché).
+
+Si un fichier \fichier{constraints.csv} existe dans le dossier de travail, il est proposé automatiquement dans le champ \emph{Constraints file}. Un champ vide signifie : pas de contraintes. Le champ \emph{Smoothing across these lines} règle le poids du lissage à travers les lignes : 0 = aucun lissage (saut libre), 1 = lissage normal, 0,05 par défaut.
+
+\section{Le test du damier (Checkerboard test)}
+
+\menu{Interpret $\rightarrow$ Checkerboard test} (\touche{Alt+T}) répond à la question : \emph{« mes données permettent-elles de retrouver une structure de cette taille ? »} Le programme fabrique un modèle en damier, calcule les temps de trajet qu'il produirait avec votre géométrie, ajoute du bruit, puis inverse ces temps. Si le damier est bien retrouvé, la structure de cette taille est résolue ; sinon, ne l'interprétez pas dans les données réelles.
+
+La boîte \emph{Checkerboard parameters} demande :
+\begin{itemize}
+  \item \emph{Maximum depth} (m, positif vers le bas) ;
+  \item \emph{Horizontal size of blocks} [m] : par défaut un cinquième de l'étendue horizontale ;
+  \item \emph{Vertical size of blocks} [m] : par défaut un cinquième de la profondeur ;
+  \item \emph{Starting position X and Z} [\% de la taille des blocs] : 0 par défaut ;
+  \item \emph{Initial velocity at surface / bottom} [m/s] ;
+  \item \emph{Velocity difference} : 0,1 par défaut ;
+  \item \emph{Noise level} [s] : 0,001 par défaut.
+\end{itemize}
+Le résultat s'affiche dans la fenêtre \emph{Checkerboard results}.
