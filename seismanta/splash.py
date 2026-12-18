@@ -37,8 +37,9 @@ DERIVED_AUTHOR = ("Pierre Bottelin", f"author of {APP_NAME}",
                   AUTHORS[1][2], AUTHORS[1][3])
 PYREFRA_AUTHOR = ("Hermann Zeyen", "author of PyRefra", AUTHORS[0][2],
                   AUTHORS[0][3])
-SEISMANTA_CITATION = (f"Bottelin, P. (2026). {APP_NAME}. Zenodo. "
-                      "doi:10.5281/zenodo.25377279")
+SEISMANTA_CITATION = ("Bottelin, P. (2026). SeisManta: refraction seismic data "
+                      "treatment, interpretation and tomography for teaching. "
+                      "Zenodo. doi:10.5281/zenodo.25380914")
 PYREFRA_CITATION = ("Zeyen, H. and Léger, E. (2024). PyRefra - Refraction "
                     "seismic data treatment and inversion. Computers & "
                     "Geosciences, 185, 105556. doi:10.1016/j.cageo.2024.105556")

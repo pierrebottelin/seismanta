@@ -139,7 +139,7 @@ Author of SeisManta: **Pierre Bottelin**, Polytech Grenoble, Grenoble-INP, UGA, 
 
 When using SeisManta, please cite it (permanent DOI, all versions):
 
-> Bottelin, P. (2026). SeisManta. Zenodo. https://doi.org/10.5281/zenodo.25377279
+> Bottelin, P. (2026). SeisManta: refraction seismic data treatment, interpretation and tomography for teaching. Zenodo. https://doi.org/10.5281/zenodo.25380914
 
 SeisManta is based on **PyRefra** by **Hermann Zeyen** (Université Paris-Saclay),
 doi 10.5281/zenodo.10728120 (all versions). Please also cite:
