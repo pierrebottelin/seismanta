@@ -1917,7 +1917,7 @@ class Utilities:
                 pcolormesh(k_shift, f_shift[nf:nf_p_max], Fabs[nf:nf_p_max, :],
                            cmap=cmp, vmin=Fmin, vmax=Fmax, shading='auto')
             self.window.axes[self.window.fig_plotted].set_xlabel(
-                "Spacial frequency[1/m]", fontsize=18)
+                "Spatial frequency[1/m]", fontsize=18)
             self.window.axes[self.window.fig_plotted].set_ylabel(
                 "Frequency [Hz]", fontsize=18)
             if direc > 0:

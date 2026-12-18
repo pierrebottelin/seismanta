@@ -74,6 +74,7 @@ from .data.traces import Traces
 from .utilities.utilities import Utilities
 from .plotting.refraPlot import Window
 from .plotting.render import TRACE_STYLE
+from .plotting.menu_style import highlight_menu_title
 from .levels import level_item, level_submenu
 from .plotting.quit_dialog import QuitDialog, save_options, save_selected
 from .version import APP_NAME
@@ -244,13 +245,12 @@ class Main(QtWidgets.QWidget):
         self.window.Save_SEG2.triggered.connect(self.data.saveSEG2)
         self.window.Save_Bin.triggered.connect(self.data.saveBinary)
         self.window.Save_ASCII.triggered.connect(self.data.saveASCII)
+        self.window.Save_table.triggered.connect(
+            lambda: self.window.saveTable())
         self.window.Save_headers.triggered.connect(self.data.saveHeader)
         self.window.Save_plot.triggered.connect(self.window.savePlot)
         self.window.quitAction.triggered.connect(self.close_app)
 # Actions for menu Display
-        self.window.originalDataScreen.triggered.connect(
-            self.window.originalScreen)
-        self.window.originalDataAll.triggered.connect(self.window.original)
         self.window.shotGather.triggered.connect(self.window.plotSG)
         self.window.fileGather.triggered.connect(self.window.plotFG)
         self.window.receiverGather.triggered.connect(self.window.plotRG)
@@ -286,7 +286,6 @@ class Main(QtWidgets.QWidget):
         self.window.falseCol.triggered.connect(self.utilities.falseColour)
         self.window.TraceSign.triggered.connect(self.window.traceSign)
         self.window.ChangeSign.triggered.connect(self.window.changeSign)
-        self.window.Animation.triggered.connect(self.window.animateLine)
         self.window.Attenuation.triggered.connect(self.utilities.atten_amp)
         self.window.Pseudo_velocity.triggered.connect(self.utilities.pseudo)
         self.window.air_wave.triggered.connect(self.utilities.air_wave)
@@ -326,8 +325,25 @@ class Main(QtWidgets.QWidget):
         self.sectionPickingMenu()# Menu Interpret, after menu Picking
         self.window.interpretMenu = QtWidgets.QMenu("Interpret",
                                                     self.window.menubar)
-# Interpret is the last menu, after Filter and Mute (data processing first)
+# Menu Revert, left of Interpret (after Filter and Mute)
+        self.window.revertMenu = QtWidgets.QMenu("Revert",
+                                                 self.window.menubar)
+        self.window.menubar.addMenu(self.window.revertMenu)
+        self.window.RevertShot = self.window.revertMenu.addAction(
+            "Revert to original (this shot)")
+        self.window.RevertShot.setToolTip(
+            "Undo the filtering and muting of the shot on the screen")
+        self.window.RevertShot.triggered.connect(self.window.revertThisShot)
+        self.window.RevertAll = self.window.revertMenu.addAction(
+            "Revert to original (all shots)")
+        self.window.RevertAll.setToolTip(
+            "Undo the filtering and muting of all the shots")
+        self.window.RevertAll.triggered.connect(self.window.revertAllShots)
+# Interpret is the last menu, after Filter, Mute and Revert (data processing
+# first)
         self.window.menubar.addMenu(self.window.interpretMenu)
+# The Interpret menu title highlighted (blue background, play icon)
+        highlight_menu_title(self.window.menubar, "Interpret")
         self.window.InterceptTimes = self.window.interpretMenu.addAction(
             "Intercept times")
         self.window.InterceptTimes.setToolTip(
@@ -369,8 +385,6 @@ class Main(QtWidgets.QWidget):
         self.window.FiltTrace.triggered.connect(self.utilities.filterTrace)
         self.window.Air_wave_fk.triggered.connect(self.utilities.airWaveFilter)
         self.window.Vel_filter.triggered.connect(self.utilities.velocityFilter)
-        self.window.RevertOriginal.triggered.connect(
-            self.window.revertToOriginal)
 # Actions for menu Mute
         self.window.MuteTrace.triggered.connect(self.window.traceMute)
         self.window.MuteAir.triggered.connect(self.window.muteAir)
@@ -452,7 +466,6 @@ class Main(QtWidgets.QWidget):
         """Menus Display, Utilities and Interpret in sections with a title."""
         w = self.window
         section_menu(w.plotMenu, [
-            ("Original data", [w.originalDataScreen, w.originalDataAll]),
             ("Gathers", [w.shotGather, w.fileGather, w.receiverGather,
                          w.distanceGather, w.component, w.phaseAngles,
                          w.NumberOrder]),
@@ -465,7 +478,6 @@ class Main(QtWidgets.QWidget):
                                  w.Pseudo_velocity]),
             ("Trace sign", [w.TraceSign, w.ChangeSign]),
             ("Air wave", [w.air_wave, w.define_air_wave]),
-            ("Visualisation", [w.Animation]),
         ])
         section_menu(w.interpretMenu, [
             ("Layered medium", [w.InterceptTimes, w.timeTermMenu]),
@@ -609,46 +621,39 @@ class Main(QtWidgets.QWidget):
         if os.path.exists("PyRefra.config") and\
                 not os.path.exists("line.config"):
             os.rename('PyRefra.config', 'line.config')
+# Existing line.config (if any) only gives the default answers of the dialog:
+# the name of the profile is asked at every file reading (e.g. "profile 001 vp"
+# then "profile 001 vs" for the P and S files of the same site)
+        name = os.path.basename(os.path.normpath(self.dir0))
+        dir_default = 0
         if os.path.exists("line.config"):
             with open("line.config", "r") as fo:
-                self.dir_flag = True
-                self.title = fo.readline().split("\n")[0]
-                print(f"Title: {self.title}")
-                self.dir_start = fo.readline().split("\n")[0]
-                self.config = True
-            if len(np.where(self.direction_start == self.dir_start)[0]) > 0:
-                self.dir_end = self.direction_end[
-                        np.where(self.direction_start == self.dir_start)[0][0]]
-                print(f"Profile direction: {self.dir_start}-{self.dir_end}")
-            else:
-                self.dir_start = ""
-                self.dir_end = ""
-                print("Profile direction in file PyRefra incorrect: "
-                      + f"*{self.dir_start}*")
+                name = fo.readline().split("\n")[0] or name
+                start = fo.readline().split("\n")[0]
+            if start in self.direction_start:
+                dir_default = int(np.where(self.direction_start == start)[0][0])
+        results, ok_button = self.dialog(
+                ["Name of the profile (title of the plots), e.g. "
+                 + "profile 001 vp",
+                 "Geographic direction of profile start",
+                 self.direction_start], ["e", "l", "b"],
+                [name, None, dir_default], "Line configuration")
+        if ok_button:
+            self.title = results[0]
+            self.dir_start = self.direction_start[int(results[2])]
+            self.dir_end = self.direction_end[int(results[2])]
+            self.config = True
+            self.dir_flag = True
+            with open("line.config", "w") as fo:
+                fo.write(f"{self.title}\n")
+                fo.write(self.dir_start)
+            print(f"{self.title}\n"
+                  + f"Profile direction: {self.dir_start}-{self.dir_end}")
         else:
-            path = os.path.normpath(self.dir0)
-            name = path.split(os.sep)[-1]
-            print("File line.config not found")
-            results, ok_button = self.dialog(
-                    ["General title (name of profile...)",
-                     "Geographic direction of profile start",
-                     self.direction_start], ["e", "l", "b"],
-                    [name, None, 0], "Line configuration")
-            if ok_button:
-                self.title = results[0]
-                self.dir_start = self.direction_start[int(results[2])]
-                self.dir_end = self.direction_end[int(results[2])]
-                self.config = True
-                with open("line.config", "w") as fo:
-                    fo.write(f"{self.title}\n")
-                    fo.write(self.dir_start)
-                print(f"{self.title}\n"
-                      + f"Profile direction: {self.dir_start}-{self.dir_end}")
-            else:
-                self.title = self.dir0
-                self.dir_start = ""
-                self.dir_end = ""
-                self.config = False
+            self.title = self.dir0
+            self.dir_start = ""
+            self.dir_end = ""
+            self.config = False
         self.files = Files(self.dir0)
         self.function = "file_open"
         self.files.get_files()
@@ -805,8 +810,6 @@ class Main(QtWidgets.QWidget):
                 self.utilities.w_fcol.close()
             if self.utilities.w_amp:
                 self.utilities.w_amp.close()
-            if self.window.w_anim:
-                self.window.w_anim.close()
             if self.window.w_picks:
                 self.window.w_picks.close()
 # Other windows that may have been opened (pseudo-velocities, checkerboard
@@ -1236,8 +1239,11 @@ class Seg2_Slide(QtWidgets.QSlider):
         None.
 
         """
-        self.label.setText(str(self.sld.value()))
         self.position = self.sld.value()
+# A slider of an earlier call (still connected) has no line on the plot anymore
+        if self.line.axes is None:
+            return
+        self.label.setText(str(self.sld.value()))
         y1 = self.xmax*abs(self.position)
         if y1 <= self.ymax:
             if self.position > 0:
@@ -1266,4 +1272,10 @@ class Seg2_Slide(QtWidgets.QSlider):
         """
         Close slider when mouse button released
         """
+        for sig, slot in ((self.sld.valueChanged, self.updateLabel),
+                          (self.sld.sliderReleased, self.released)):
+            try:
+                sig.disconnect(slot)
+            except TypeError:
+                pass
         self.sld.setVisible(False)

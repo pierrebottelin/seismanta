@@ -151,6 +151,112 @@ class TraceTableMixin:
         except Exception as error:
             print(f"Error filling tab: {error}.")
 
+    def traceRowValues(self, ntr, calc_t, names):
+        """
+        Values of one table row: list of (value, format) in the order of
+        COLUMNS, and whether the trace has a pick.
+        """
+        traces = self.traces
+        geom = self.geom
+        sht = int(traces.shot[ntr])
+        rec = int(traces.receiver[ntr])
+        s = geom.sht_dict.get(sht, {})
+        r = geom.rec_dict.get(rec, {})
+        t_pick = unc = None
+        if traces.npick[ntr] > 0:
+            t_pick = _number(traces.pick_times[ntr][0])
+            try:
+                unc = 0.5*(traces.pick_times_max[ntr][0]
+                           - traces.pick_times_min[ntr][0])
+            except (IndexError, TypeError):
+                unc = None
+        t_calc = None
+        if calc_t is not None and ntr < len(calc_t):
+            t_calc = _number(calc_t[ntr])
+        residual = None
+        if t_pick is not None and t_calc is not None:
+            residual = t_pick-t_calc
+        amp = traces.amplitudes[ntr]
+        if amp == 0:
+            status = "muted"
+        elif amp*self.data.general_sign < 0:
+            status = "reversed"
+        else:
+            status = ""
+        ifile = int(traces.file[ntr])
+        fname = os.path.basename(names[ifile]) if ifile < len(names)\
+            else str(ifile+1)
+        values = [
+            (rec+1, "{}"), (sht+1, "{}"),
+            (_number(s.get("x")), "{:.3f}"),
+            (_number(s.get("y")), "{:.3f}"),
+            (_number(s.get("z")), "{:.3f}"),
+            (_number(r.get("x")), "{:.3f}"),
+            (_number(r.get("y")), "{:.3f}"),
+            (_number(r.get("z")), "{:.3f}"),
+            (_number(traces.offset[ntr]), "{:.3f}"),
+            (t_pick, "{:.5f}"), (unc, "{:.5f}"), (t_calc, "{:.5f}"),
+            (residual, "{:+.5f}"),
+            (_number(traces.t0_trace[ntr]), "{:.5f}"),
+            (_number(traces.dt_trace[ntr]), "{:.6f}"),
+            (int(traces.nsample_trace[ntr]), "{}"),
+            (str(traces.component[ntr]), "{}"),
+            (status, "{}"), (fname, "{}"),
+            (int(traces.trace[ntr])+1, "{}")]
+        return values, t_pick is not None
+
+    def saveTable(self, file_out=None, scope=None):
+        """
+        File > Save table: write the trace table to a CSV file.
+
+        Parameters
+        ----------
+        file_out : str, optional
+            Output file. If None, a file dialog asks for it.
+        scope : int, optional
+            0 = gather on the screen, 1 = all shots, 2 = all shots, picked
+            traces only. If None, a dialog asks for it.
+        """
+        if scope is None:
+            answer = self.main.test_function()
+            if not answer:
+                return
+            results, ok = self.main.dialog(
+                [["This gather (as in the Table tab)", "All shots",
+                  "All shots, picked traces only"]], ["r"], [1],
+                "Save table")
+            if not ok:
+                return
+            scope = int(results[0])
+        traces = self.traces
+        calc_t = getattr(traces, "calc_t", None)
+        names = getattr(self.files, "names", [])
+        if scope == 0:
+            actual = list(self.actual_traces)
+            if len(self.x) == len(actual):
+                actual = [actual[i] for i in np.argsort(self.x, kind="stable")]
+        else:
+            actual = sorted(range(len(traces.shot)),
+                            key=lambda n: (traces.shot[n], traces.offset[n]))
+        if file_out is None:
+            file_out, _ = QtWidgets.QFileDialog.getSaveFileName(
+                self, "Save table", "table.csv", "CSV files (*.csv)")
+            if not file_out:
+                return
+        n = 0
+        with open(file_out, "w", encoding="utf-8", newline="") as fo:
+            fo.write(",".join('"%s"' % c for c in COLUMNS)+"\n")
+            for ntr in actual:
+                values, has_pick = self.traceRowValues(ntr, calc_t, names)
+                if scope == 2 and not has_pick:
+                    continue
+                fo.write(",".join(
+                    "" if v is None else
+                    ('"%s"' % v if isinstance(v, str) else f.format(v))
+                    for v, f in values)+"\n")
+                n += 1
+        print(f"Table saved: {n} traces in {file_out}")
+
     def fillTraceTable(self):
         """Fill the table with the traces of the gather on the screen."""
         traces = self.traces
@@ -171,55 +277,8 @@ class TraceTableMixin:
         res_lim = residual_limit(traces)
         res_cmap = matplotlib.colormaps[RESIDUAL_CMAP]
         for row, ntr in enumerate(actual):
-            sht = int(traces.shot[ntr])
-            rec = int(traces.receiver[ntr])
-            s = geom.sht_dict.get(sht, {})
-            r = geom.rec_dict.get(rec, {})
-
-            t_pick = unc = None
-            if traces.npick[ntr] > 0:
-                npicks += 1
-                t_pick = _number(traces.pick_times[ntr][0])
-                try:
-                    unc = 0.5*(traces.pick_times_max[ntr][0]
-                               - traces.pick_times_min[ntr][0])
-                except (IndexError, TypeError):
-                    unc = None
-            t_calc = None
-            if calc_t is not None and ntr < len(calc_t):
-                t_calc = _number(calc_t[ntr])
-            residual = None
-            if t_pick is not None and t_calc is not None:
-                residual = t_pick-t_calc
-
-            amp = traces.amplitudes[ntr]
-            if amp == 0:
-                status = "muted"
-            elif amp*self.data.general_sign < 0:
-                status = "reversed"
-            else:
-                status = ""
-            ifile = int(traces.file[ntr])
-            fname = os.path.basename(names[ifile]) if ifile < len(names)\
-                else str(ifile+1)
-
-            values = [
-                (rec+1, "{}"), (sht+1, "{}"),
-                (_number(s.get("x")), "{:.3f}"),
-                (_number(s.get("y")), "{:.3f}"),
-                (_number(s.get("z")), "{:.3f}"),
-                (_number(r.get("x")), "{:.3f}"),
-                (_number(r.get("y")), "{:.3f}"),
-                (_number(r.get("z")), "{:.3f}"),
-                (_number(traces.offset[ntr]), "{:.3f}"),
-                (t_pick, "{:.5f}"), (unc, "{:.5f}"), (t_calc, "{:.5f}"),
-                (residual, "{:+.5f}"),
-                (_number(traces.t0_trace[ntr]), "{:.5f}"),
-                (_number(traces.dt_trace[ntr]), "{:.6f}"),
-                (int(traces.nsample_trace[ntr]), "{}"),
-                (str(traces.component[ntr]), "{}"),
-                (status, "{}"), (fname, "{}"),
-                (int(traces.trace[ntr])+1, "{}")]
+            values, has_pick = self.traceRowValues(ntr, calc_t, names)
+            npicks += has_pick
             for col, (value, fmt) in enumerate(values):
                 item = _Item(value, fmt)
                 if col == RESIDUAL_COLUMN and value is not None\

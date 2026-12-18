@@ -17,26 +17,46 @@ from .canvas_manager import newWindow
 class ProcessingMixin:
     """Gain, muting, polarity and display of original data."""
 
-    def revertToOriginal(self):
+    def askRevert(self, text):
+        """Warning before reverting; True if the user agrees (Ok)."""
+        reply = QtWidgets.QMessageBox.warning(
+            self, "Revert to original", text,
+            QtWidgets.QMessageBox.Ok | QtWidgets.QMessageBox.Cancel,
+            QtWidgets.QMessageBox.Cancel)
+        return reply == QtWidgets.QMessageBox.Ok
+
+    def revertThisShot(self):
         """
-        Menu Filter > Revert to original: after a warning, undo all the
-        filtering (and muting) of all shots and go back to the raw signals.
-        Picks are not changed.
+        Menu Revert > Revert to original (this shot): after a warning, undo
+        the filtering (and muting) of the traces on the screen. The other
+        shots and the picks are not changed.
         """
         answer = self.main.test_function()
         if not answer:
             return
-        reply = QtWidgets.QMessageBox.warning(
-            self, "Revert to original",
-            "Careful: this will undo ALL the filtering (and the muting) of "
-            "ALL the shots and go back to the raw signals.\n"
-            "The picks are kept.",
-            QtWidgets.QMessageBox.Ok | QtWidgets.QMessageBox.Cancel,
-            QtWidgets.QMessageBox.Cancel)
-        if reply != QtWidgets.QMessageBox.Ok:
+        if not self.askRevert(
+                "Careful: this will undo the filtering (and the muting) of "
+                "the shot on the screen and go back to the raw signals.\n"
+                "The other shots and the picks are kept."):
+            return
+        self.originalScreen()
+        print("Shot reverted to the original data")
+
+    def revertAllShots(self):
+        """
+        Menu Revert > Revert to original (all shots): after a warning, undo
+        the filtering (and muting) of all shots. Picks are not changed.
+        """
+        answer = self.main.test_function()
+        if not answer:
+            return
+        if not self.askRevert(
+                "Careful: this will undo ALL the filtering (and the muting) "
+                "of ALL the shots and go back to the raw signals.\n"
+                "The picks are kept."):
             return
         self.original()
-        print("Signals reverted to the original data")
+        print("All shots reverted to the original data")
 
     def original(self):
         """
@@ -81,6 +101,8 @@ class ProcessingMixin:
         self.drawNew(True)
         self.v_set = True
         self.main.utilities.filtered = False
+# Not all the shots are filtered any more
+        self.main.utilities.filtered_all = False
 # Change help text to self module
         self.setHelp(self.main_text)
 
@@ -621,59 +643,3 @@ class ProcessingMixin:
 # Change help text to self module
         self.setHelp(self.main_text)
         self.main.function = "main"
-
-    def animateLine(self):
-        """
-        Plots animation of wave evolution in time along the geophone line.
-
-        Amplitudes are clipped at 99% quantile and smoothed with 3-point
-        moving average. To change clipping, change value of clip_level.
-
-        Animation goes from first to last sample of actual time zoom.
-
-        Input parameters:
-            None
-
-        Returns
-        -------
-        None.
-
-        """
-        answer = self.main.test_function()
-        if not answer:
-            return
-# chose data to be plotted and set clipping to 99% of extreme amplitudes
-        nd_start = self.zooms[self.i_zooms][2]
-        nd_end = self.zooms[self.i_zooms][3]
-        clip_level = 0.99
-        vt = self.v[:, nd_start:nd_end].transpose()
-        for i in range(vt.shape[0]):
-            vt[i, 1:-1] = (vt[i, :-2]+vt[i, 1:-1]+vt[i, 2:])/3
-        t = self.data.t0+self.data.dt*np.arange(nd_start, nd_end)
-        vmax = np.quantile(vt, clip_level)
-        vt[np.abs(vt) > vmax] = vmax*np.sign(vt[np.abs(vt) > vmax])
-# Define new figure
-#        self.drawNew(False)
-#        fig = self.figs[self.fig_plotted]
-#        ax = self.axes[self.fig_plotted]
-        self.w_anim = newWindow("Animation")
-        fig = self.w_anim.fig
-        ax = fig.subplots()
-        ax.set_xlim(self.x.min(), self.x.max())
-        ax.set_ylim(vt.min(), vt.max())
-        ax.set_xlabel("Offset [m]", fontsize=18)
-        ax.set_ylabel("Amplitude [n.u.]", fontsize=18)
-        ax.tick_params(axis='both', labelsize=18)
-        self.w_anim.show()
-        self.setHelp(self.animate_text)
-# Set matplotlib animated mode
-        plt.ion()
-        line = ax.plot(self.x, vt[0, :])[0]
-        fig.canvas.draw()
-        fig.canvas.flush_events()
-        for i, tt in enumerate(t):
-            line.set_ydata(vt[i, :])
-            ax.set_title(f"Time {tt*1000:0.2f}ms", fontsize=20)
-            fig.canvas.draw()
-            fig.canvas.flush_events()
-        plt.ioff()

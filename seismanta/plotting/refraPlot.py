@@ -25,7 +25,7 @@ Contains the following Class:
         search_corr_pick, Sta_Lta, ampPick, ampPicks, bestLines, L1_regres
     trace_processing.ProcessingMixin: original, originalScreen, changeAmp,
         tNorm, tGain, dGain, AGC, phasePlot, phaseCalc, traceMute, muteAir,
-        muteBefore, muteAfter, muteTime, traceSign, changeSign, animateLine
+        muteBefore, muteAfter, muteTime, traceSign, changeSign
     trace_table.TraceTableMixin: setupTabs, updateTraceTable, fillTraceTable
     spectrum_tab.SpectrumTabMixin: setupSpectrumTab, fillSpectrum
 """
@@ -173,7 +173,6 @@ class Window(CanvasMixin, ZoomMixin, RenderMixin, GatherMixin,
         self.sta_lta_lta = 200.
         self.sta_lta_fmin = 0.
         self.sta_lta_fmax = 0.
-        self.w_anim = None
         self.w_picks = None
 # Set initial zoom limits such that all data may be plotted on the screen
         self.nt_mx = self.data.nsamp
@@ -248,8 +247,6 @@ class Window(CanvasMixin, ZoomMixin, RenderMixin, GatherMixin,
         self.cpick_text = "Correlation picking: Do one first manual pick on "\
             + "good trace; Right click = cancel"
         self.falseCol_text = "Chose up to 3 indicators for false colour plot"
-        self.animate_text = "Animation of spatial wave image. To return to "\
-            + "seismograms click on file in right window"
 
         self.help = None
         self.setHelp(self.main_text)

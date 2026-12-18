@@ -78,6 +78,7 @@
     <addaction name="Save_Bin"/>
     <addaction name="Save_ASCII"/>
     <addaction name="Save_headers"/>
+    <addaction name="Save_table"/>
     <addaction name="separator"/>
     <addaction name="Save_plot"/>
     <addaction name="separator"/>
@@ -88,8 +89,6 @@
     <property name="title">
      <string>Display</string>
     </property>
-    <addaction name="originalDataScreen"/>
-    <addaction name="originalDataAll"/>
     <addaction name="separator"/>
     <addaction name="shotGather"/>
     <addaction name="fileGather"/>
@@ -118,7 +117,6 @@
     <addaction name="separator"/>
     <addaction name="TraceSign"/>
     <addaction name="ChangeSign"/>
-    <addaction name="Animation"/>
     <addaction name="Attenuation"/>
     <addaction name="Pseudo_velocity"/>
     <addaction name="air_wave"/>
@@ -151,7 +149,6 @@
     <addaction name="FiltTrace"/>
     <addaction name="Air_wave_fk"/>
     <addaction name="Vel_filter"/>
-    <addaction name="RevertOriginal"/>
    </widget>
    <widget class="QMenu" name="menuMute">
     <property name="title">
@@ -309,14 +306,6 @@
     <string>Ctrl+F</string>
    </property>
   </action>
-  <action name="originalDataAll">
-   <property name="text">
-    <string>Original data all shots</string>
-   </property>
-   <property name="shortcut">
-    <string>Shift+O</string>
-   </property>
-  </action>
   <action name="erasePicks">
    <property name="text">
     <string>Erase all picks</string>
@@ -458,14 +447,6 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+V</string>
-   </property>
-  </action>
-  <action name="RevertOriginal">
-   <property name="text">
-    <string>Revert to original</string>
-   </property>
-   <property name="toolTip">
-    <string>Undo all the filtering and go back to the raw signals</string>
    </property>
   </action>
   <action name="Save_Bin">
@@ -652,14 +633,6 @@
     <string>Shift+Z</string>
    </property>
   </action>
-  <action name="originalDataScreen">
-   <property name="text">
-    <string>Original data this screen</string>
-   </property>
-   <property name="shortcut">
-    <string>O</string>
-   </property>
-  </action>
   <action name="falseCol">
    <property name="text">
     <string>False colour</string>
@@ -671,12 +644,12 @@
     <string>Shift+F</string>
    </property>
   </action>
-  <action name="Animation">
+  <action name="Save_table">
    <property name="text">
-    <string>Wave animation</string>
+    <string>Save table</string>
    </property>
-   <property name="shortcut">
-    <string>W</string>
+   <property name="toolTip">
+    <string>Save the trace table (geometry, picks, times) as CSV</string>
    </property>
   </action>
   <action name="Save_SEG2">
